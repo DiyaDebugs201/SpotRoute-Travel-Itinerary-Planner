@@ -1,0 +1,28 @@
+{
+  "name": "spotroute-backend",
+  "version": "2.0.0",
+  "description": "SpotRoute: Express + MongoDB API with Gemini-powered itinerary planning",
+  "main": "server.js",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/ai.test.js test/storage.test.js test/gemini.test.js test/schedule.test.js test/budget.test.js test/providers.test.js",
+    "migrate": "node scripts/migrate-v3.js",
+    "ai:check": "node scripts/ai-check.js",
+    "test:e2e": "node --test test/e2e.test.js test/features.test.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.19.4",
+    "multer": "^2.5.0"
+  }
+}

@@ -1,0 +1,70 @@
+/* SpotRoute design tokens. The single source of truth: change a value here, never a literal elsewhere.
+   Rationale and rules for each group are in /DESIGN.md. */
+:root {
+  /* Colour: ground and surfaces */
+  --salt: #EDF0EC;        /* page */
+  --plate: #F6F8F4;       /* raised surface */
+  --scree: #DDE3DC;       /* sunken surface, map ground */
+  --contour: #C8D1C9;     /* borders, hairlines */
+
+  /* Colour: ink */
+  --fjord: #14363B;       /* text, primary actions */
+  --moss: #4F6663;        /* muted text (5.3:1 on salt) */
+
+  /* Colour: signal */
+  --flag: #C81B45;        /* routes and the AI action. Rare on purpose. */
+  --flag-ink: #FFFFFF;
+  --lagoon: #17797B;      /* links, focus, water */
+  --lichen: #6F8528;      /* chart / graphic only */
+  --dune: #C9A15B;        /* chart / graphic only */
+
+  /* Colour: state */
+  --ok: #1F7A4D;
+  --warn: #8A5A00;
+  --danger: #B3261E;
+
+  /* Place accent. Destination pages override --place and --place-ink (computed from the photo's tone).
+     Used for fills and borders only; text on it uses --place-ink so contrast always holds. */
+  --place: var(--flag);
+  --place-ink: var(--flag-ink);
+
+  /* Type */
+  --font-ui: 'Familjen Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-read: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --t-xs: 0.8125rem;
+  --t-sm: 0.875rem;
+  --t-base: 1rem;
+  --t-read: 1.0625rem;
+  --t-lg: 1.25rem;
+  --t-xl: 1.625rem;
+  --t-2xl: 2.25rem;
+  --t-3xl: clamp(2.25rem, 4.5vw, 3.5rem);
+  --t-hero: clamp(2.75rem, 6vw, 5rem);
+  --lh-tight: 1.05;
+  --lh-snug: 1.25;
+  --lh-body: 1.6;
+
+  /* Spacing (4px base) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 72px; --s-9: 112px;
+
+  /* Radius: corners stay small; the product is a map, not a set of pills */
+  --r-1: 2px; --r-2: 4px; --r-3: 8px;
+
+  /* Elevation: tone and 1px borders first. Only floating things get a shadow. */
+  --e-0: none;
+  --e-pop: 0 10px 28px -10px rgba(20, 54, 59, 0.35), 0 2px 4px rgba(20, 54, 59, 0.12);
+
+  /* Motion */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Layout */
+  --rail-w: 192px;
+  --page-max: 1180px;
+  --gutter: clamp(16px, 4vw, 48px);
+
+  /* Breakpoints (documentation only, CSS cannot read variables inside @media):
+     480 small phones, 768 tablets, 900 rail becomes a left bar, 1100 wide layouts. */
+}
