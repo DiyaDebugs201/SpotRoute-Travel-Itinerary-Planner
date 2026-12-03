@@ -1,0 +1,333 @@
+{
+  "which": "desktop",
+  "total": 65,
+  "failed": 0,
+  "results": [
+    {
+      "name": "seed: trip created",
+      "pass": true,
+      "extra": "status 201"
+    },
+    {
+      "name": "API guest preview: only 2 stops, no coordinates/cost/notes",
+      "pass": true,
+      "extra": "stops=2"
+    },
+    {
+      "name": "UI guest: sign-in prompt shown with required copy",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "UI guest: hidden stops absent from the page",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "UI guest: shows first stops, creator, rating area",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "UI guest: no manual-plan AI label",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "login redirect: returns to the itinerary after signup via ?next",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "member sees the full itinerary after sign-in",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "half-star: left half of 4th star selects 3.5",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "review posted with 3.5 rating shown",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "toast does not overlap the bottom navigation",
+      "pass": true,
+      "extra": "toast bottom 70, nav top 0"
+    },
+    {
+      "name": "review edit: changed to 5",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "review delete: list empty again",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "map: numbered markers drawn",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "map: real route labelled with per-leg distance and time",
+      "pass": true,
+      "extra": "Day 1: 13 km, about 2 h 51 minwalking route | 1→2 Sri Krishna Temple to Malpe Beach: 6.6 km,"
+    },
+    {
+      "name": "map: switching to driving recalculates",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "sync: selecting a stop highlights its marker",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "sync: clicking a marker selects the stop row",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "geolocation: permission denied shows a clear message",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "geolocation: route from me to selected stop with distance and ETA",
+      "pass": true,
+      "extra": "From you to Malpe Beach: 5.9 km, about 12 min by car"
+    },
+    {
+      "name": "geolocation: current-location marker drawn",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "geolocation: nothing location-like persisted in browser storage",
+      "pass": true,
+      "extra": "[[\"spotroute.token\"],[]]"
+    },
+    {
+      "name": "stays: results listed with honest price/availability labels",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "stays: external booking link present, no invented price",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "private itinerary inaccessible to other users and guests",
+      "pass": true,
+      "extra": "other=404 guest=404"
+    },
+    {
+      "name": "assistant: signed-out visitors see a sign-in prompt",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "assistant API: 401 without a token",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "plain login goes to the dashboard",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "manual: blank itinerary editor opens (no AI badge)",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "schedule: definite overlap detected with duration",
+      "pass": true,
+      "extra": "Schedule check  1 conflict, 0 travel warnings, 0 notes. Nothing is changed unless you choose to.  Conflict “Temple visit"
+    },
+    {
+      "name": "schedule: conflicting rows highlighted",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "reorder: move down swaps order and nothing auto-sorts",
+      "pass": true,
+      "extra": "Temple visit,Lunch -> Lunch,Temple visit"
+    },
+    {
+      "name": "manual: saved and opened",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "manual: creationMethod manual, not AI-assisted",
+      "pass": true,
+      "extra": "[\"manual\",false]"
+    },
+    {
+      "name": "gallery: upload appears in the carousel with count",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "gallery sits near the top (above the timeline)",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "gallery: invalid file type rejected with a message",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "gallery: lightbox opens",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "gallery: lightbox closes with Escape",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "gallery API: non-owner cannot upload",
+      "pass": true,
+      "extra": "status 404"
+    },
+    {
+      "name": "expense recorded and shown",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "expense validation: negative amount rejected",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "budget: planned vs actual comparison visible",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "lifecycle: completing shows the wrap-up prompts",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "lifecycle: status persisted by the server as completed",
+      "pass": true,
+      "extra": "completed"
+    },
+    {
+      "name": "dashboard: completed trip listed with planned vs actual",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "place page: photo credit with author and licence",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "place page: attractions listed from map data",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "place page: no budget figures for non-featured place",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "place page: community section (itineraries or empty state)",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "place API: unknown place gives a clean 404/503, not a crash",
+      "pass": true,
+      "extra": "404"
+    },
+    {
+      "name": "AI: generated plan opens in the same editor",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "AI: subtle AI-assisted label shown",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "AI: stops come from real nearby places (not empty)",
+      "pass": true,
+      "extra": "stops=5"
+    },
+    {
+      "name": "AI attribution survives manual edits (sticky)",
+      "pass": true,
+      "extra": "[true,\"ai\"]"
+    },
+    {
+      "name": "assistant: a proposal is shown for review before anything changes",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "assistant: Apply persists the change to the saved itinerary",
+      "pass": true,
+      "extra": "5 -> 6"
+    },
+    {
+      "name": "assistant: applied plan is still AI-assisted",
+      "pass": true,
+      "extra": ""
+    },
+    {
+      "name": "no horizontal overflow at desktop width: /",
+      "pass": true,
+      "extra": "overflow 0px"
+    },
+    {
+      "name": "no horizontal overflow at desktop width: /explore",
+      "pass": true,
+      "extra": "overflow 0px"
+    },
+    {
+      "name": "no horizontal overflow at desktop width: /community",
+      "pass": true,
+      "extra": "overflow 0px"
+    },
+    {
+      "name": "no horizontal overflow at desktop width: /itineraries/6b10716439b3f87aed02d2f1",
+      "pass": true,
+      "extra": "overflow 0px"
+    },
+    {
+      "name": "no horizontal overflow at desktop width: /plan",
+      "pass": true,
+      "extra": "overflow 0px"
+    },
+    {
+      "name": "no horizontal overflow at desktop width: /dashboard",
+      "pass": true,
+      "extra": "overflow 0px"
+    },
+    {
+      "name": "no console errors or failed requests during the run",
+      "pass": true,
+      "extra": ""
+    }
+  ],
+  "problems": []
+}
