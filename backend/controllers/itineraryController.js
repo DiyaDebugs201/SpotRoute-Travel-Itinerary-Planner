@@ -15,7 +15,7 @@ const same = (a, b) => String(a) === String(b);
 //   member  : any signed-in user looking at a PUBLIC itinerary: the full plan
 //   guest   : signed-out visitor looking at a PUBLIC itinerary: a preview only (enforced here, on the server)
 // Lists never contain stops at all, only counts, so browsing cannot leak a plan.
-const PREVIEW_STOPS = 2;
+const PREVIEW_STOPS = 1; // a teaser: one stop from day 1
 const imageOut = (im, viewerId) => ({
   id: im._id, url: im.url, caption: im.caption, kind: im.kind, isCover: Boolean(im.isCover),
   day: im.day ?? null, activityId: im.activityId || '', createdAt: im.createdAt, mine: viewerId ? same(im.uploadedBy, viewerId) : false,
@@ -53,12 +53,16 @@ export const presentSummary = (doc, viewerId, ratings) => {
 const presentPreview = (doc, ratings) => {
   const o = doc.toObject ? doc.toObject() : doc;
   const first = (o.activities || []).filter((a) => a.day === 1).slice(0, PREVIEW_STOPS);
+  // Left out on purpose: the cost total, the destination's coordinates and the per-stop counts. A signed-out visitor
+  // gets the title, the headline facts and one stop, nothing that reconstructs the plan.
+  // eslint-disable-next-line no-unused-vars
+  const { estimatedBudget, place, activityCount, placeCount, ...open } = base(o, null, ratings);
   return {
-    ...base(o, null, ratings),
+    ...open,
     description: (o.description || '').slice(0, 200),
     preview: true, access: 'guest',
-    // Name, time and category only. No coordinates, costs, notes, tips or later days leave the server.
-    activities: first.map((a) => ({ day: a.day, time: a.time, endTime: a.endTime, activity: a.activity, category: a.category, location: a.location })),
+    // Name, time and category only. No coordinates, costs, notes, tips, images or later days leave the server.
+    activities: first.map((a) => ({ day: a.day, time: a.time, endTime: a.endTime, activity: a.activity, category: a.category })),
     lockedStops: Math.max(0, (o.activities || []).length - first.length),
   };
 };

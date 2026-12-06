@@ -1,6 +1,6 @@
 # Browser tests (Playwright)
 
-`e2e-v3.cjs` is the current end-to-end suite: 65 checks per viewport covering the whole app (guest preview, login redirects, reviews, map/routes/location, stays, manual builder, conflicts, reorder, gallery, budget, lifecycle, dashboard, destination page, AI generation + sticky label, assistant Apply, overflow check, console and failed-request check). Screenshots go to `./shots` (or `SHOTS=`); results JSON is written next to them.
+`e2e-v3.cjs` is the current end-to-end suite: 73 checks per viewport covering the whole app (guest preview, login redirects, reviews, map/routes/location, stays, manual builder, conflicts, reorder, gallery, budget, lifecycle, dashboard, destination page, AI generation + sticky label, assistant Apply, overflow check, console and failed-request check). Screenshots go to `./shots` (or `SHOTS=`); results JSON is written next to them.
 
 Setup: `npm i -D playwright && npx playwright install chromium`.
 1. Start MongoDB (or a compatible server), the backend (`AI_RATE_LIMIT=500 GEO_RATE_LIMIT=500 ROUTE_RATE_LIMIT=500`), build the frontend and run `npx vite preview --port 4173` with `VITE_API_TARGET` pointing at the API.
@@ -9,3 +9,5 @@ Setup: `npm i -D playwright && npx playwright install chromium`.
 It creates throw-away users and stubs OSM tile requests.
 
 The older `e2e-ui*.cjs` and `qa.cjs` scripts targeted the pre-v3 plan page and were removed.
+
+`capture-docs.cjs` takes the documentation screenshots from the running app (see README section 29a): `SHOTS=../../docs/screenshots node capture-docs.cjs desktop|mobile`.

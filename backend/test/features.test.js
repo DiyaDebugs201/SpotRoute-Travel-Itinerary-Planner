@@ -37,8 +37,10 @@ test('setup accounts and a blank manual itinerary', async () => {
 test('guest preview is built on the server and leaks nothing hidden', async () => {
   const g = await call(`/itineraries/${id}`);
   assert.equal(g.status, 200); assert.equal(g.body.preview, true); assert.equal(g.body.access, 'guest');
-  assert.equal(g.body.activities.length, 2); assert.equal(g.body.lockedStops, 2);
+  assert.equal(g.body.activities.length, 1, 'a teaser: exactly one stop'); assert.equal(g.body.lockedStops, 3);
   assert.ok(g.body.activities.every((a) => a.day === 1));
+  for (const k of ['estimatedBudget', 'place', 'activityCount', 'placeCount']) assert.equal(g.body[k], undefined, `${k} must not reach a signed-out visitor`);
+  assert.deepEqual(Object.keys(g.body.activities[0]).sort(), ['activity', 'category', 'day', 'endTime', 'time'].sort(), 'a preview stop carries name, time and category only');
   const txt = JSON.stringify(g.body);
   assert.ok(!/private-note|Boating|"lat"|"lng"|"cost"|Stay/.test(txt), 'hidden stops, coordinates, costs and notes must not be in the payload');
   const list = JSON.stringify((await call('/itineraries')).body);
@@ -167,4 +169,33 @@ test('deleting an itinerary removes its expenses and photos', async () => {
   await call(`/itineraries/${t.body.id}/photos`, { method: 'POST', token: ta, form: photo() });
   assert.equal((await call(`/itineraries/${t.body.id}`, { method: 'DELETE', token: ta })).status, 200);
   assert.equal((await call(`/itineraries/${t.body.id}/budget`, { token: ta })).status, 404);
+});
+
+test('dashboard: planned budget is the sum of stop costs; actual spending only counts recorded expenses', async () => {
+  const st = (await call('/users/me/stats', { token: ta })).body;
+  const mine = (await call('/itineraries/mine', { token: ta })).body;
+  let planned = 0;
+  for (const t of mine) { const full = (await call(`/itineraries/${t.id}`, { token: ta })).body; planned += full.activities.reduce((x, a) => x + (Number(a.cost) || 0), 0); }
+  assert.equal(st.plannedBudget, planned);
+  assert.ok(st.actualSpent === 0 || st.tripsWithActuals > 0, 'spending is never invented from the plan');
+});
+
+test('place details for a stop: sign-in required, input validated, answers carry sources and no invented facts', async () => {
+  assert.equal((await call('/places/at?lat=13.35&lng=74.70&name=Malpe%20Beach')).status, 401);
+  assert.equal((await call('/places/at?lat=13.35&lng=74.70', { token: ta })).status, 400);
+  assert.equal((await call('/places/at?lat=abc&lng=74.70&name=x', { token: ta })).status, 400);
+  const r = await call('/places/at?lat=13.3547&lng=74.7019&name=Malpe%20Beach', { token: ta });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.place.name, 'Malpe Beach');
+  assert.ok(r.body.osm && r.body.osm.found === true && r.body.osm.mapUrl.startsWith('https://www.openstreetmap.org/'));
+  assert.equal(r.body.osm.address, '', 'no address is made up when none is mapped');
+  const nope = await call('/places/at?lat=13.3547&lng=74.7019&name=Zzyzx%20Imaginary%20Place', { token: ta });
+  assert.equal(nope.body.osm.found, false); assert.equal(nope.body.info, null);
+});
+
+test('search labels near-miss names instead of presenting them as the answer', async () => {
+  const r = await call('/places/search?q=Udupii');
+  assert.equal(r.status, 200);
+  assert.ok(Array.isArray(r.body.results) && typeof r.body.exactMatch === 'boolean');
+  for (const p of r.body.results) assert.ok(['exact', 'close', 'different'].includes(p.match));
 });

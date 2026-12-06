@@ -159,8 +159,9 @@ export const demoAssistant = (message, itinerary) => {
   // 5. Add a meal, coffee or sunset on a day, or a curated spot by name.
   const meal = Object.keys(MEALS).find((k) => m.includes(k));
   if (/\b(add|include|find|suggest|need|want)\b/.test(m) && meal) {
-    const day = dayIn(m) || 1;
     const [time, label] = MEALS[meal];
+    const day = dayIn(m) || (itinerary.days === 1 ? 1 : null);
+    if (!day) return none(`Which day should I add ${label.toLowerCase()} to? For example: "add ${meal} on day 2".`);
     const rate = dest?.budget?.[itinerary.budgetLevel] || 1500;
     const share = meal === 'sunset' ? 0 : meal === 'cafe' || meal === 'coffee' ? 0.05 : 0.2;
     const category = meal === 'sunset' ? 'nature' : 'food';

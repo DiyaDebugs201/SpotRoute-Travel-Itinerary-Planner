@@ -40,11 +40,12 @@ export default function Dashboard() {
       {stats && (
         <section className="dash-stats" aria-label="Travel statistics">
           <dl className="stat-row">
-            <div><dt>Trips planned</dt><dd><AnimatedNumber value={stats.trips} /></dd></div>
-                        <div><dt>Destinations</dt><dd><AnimatedNumber value={stats.destinations} /></dd></div>
+            <div><dt>All trips</dt><dd><AnimatedNumber value={stats.trips} /></dd></div>
+            <div><dt>Saved trips</dt><dd><AnimatedNumber value={stats.saved || 0} /></dd></div>
+            <div><dt>In progress</dt><dd><AnimatedNumber value={stats.statusCounts?.in_progress || 0} /></dd></div>
             <div><dt>Completed</dt><dd><AnimatedNumber value={stats.statusCounts?.completed || 0} /></dd></div>
-            <div><dt>Planned budget</dt><dd><AnimatedNumber value={stats.plannedBudget} format={(v) => money(v)} /></dd></div>
-            <div><dt>Actually spent</dt><dd>{stats.tripsWithActuals ? <AnimatedNumber value={stats.actualSpent} format={(v) => money(v)} /> : <span className="muted">No expenses yet</span>}</dd></div>
+            <div><dt>Planned budget <span className="stat-sub">all your trips, from stop costs</span></dt><dd><AnimatedNumber value={stats.plannedBudget} format={(v) => money(v)} /></dd></div>
+            <div><dt>Actually spent <span className="stat-sub">only expenses you recorded</span></dt><dd>{stats.tripsWithActuals ? <><AnimatedNumber value={stats.actualSpent} format={(v) => money(v)} /><span className="stat-sub">{stats.tripsWithActuals} {stats.tripsWithActuals === 1 ? 'trip' : 'trips'} with expenses; planned {money(stats.plannedForTripsWithActuals)}</span></> : <span className="muted">No expenses yet</span>}</dd></div>
           </dl>
           <div className="dash-split">
             <div><h2 className="h-small">Where your budget goes</h2><BudgetBars byCategory={stats.byCategory} /></div>

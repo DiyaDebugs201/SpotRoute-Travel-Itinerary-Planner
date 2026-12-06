@@ -1,7 +1,7 @@
 // One tiny fetch wrapper. Calls go to /api (proxied to the backend in dev and preview).
 // When the frontend and API are on different hosts, set VITE_API_URL at build time, e.g. https://spotroute-api.onrender.com
 const ORIGIN = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-const TOKEN_KEY = 'spotroute.token';
+const TOKEN_KEY = 'roamio.token';
 
 export const tokenStore = {
   get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },

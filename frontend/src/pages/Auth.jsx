@@ -32,7 +32,7 @@ export default function Auth({ mode }) {
   return (
     <div className="page auth">
       <div className="auth-art" aria-hidden="true">
-        <Plate slug="leh" name="" tone="#8A9FB4" ratio="3 / 4" photo={false} className="auth-plate"><RouteDraw labels={false} className="hero-route" /></Plate>
+        <Plate slug="leh" name="" tone="#7F93A8" ratio="3 / 4" photo={false} className="auth-plate"><RouteDraw labels={false} className="hero-route" /></Plate>
       </div>
       <form className="auth-form" onSubmit={submit}>
         <h1 className="h-page">{signup ? 'Create your account' : 'Log in'}</h1>

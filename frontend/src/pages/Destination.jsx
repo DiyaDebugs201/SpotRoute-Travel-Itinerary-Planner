@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import Plate from '../components/Plate.jsx';
+import SourceCredit from '../components/SourceCredit.jsx';
 import MapView from '../components/MapView.jsx';
 import { Empty, ItineraryRow } from '../components/bits.jsx';
 import { api, qs } from '../lib/api.js';
@@ -40,7 +41,7 @@ export default function Destination() {
 
       <div className="dest-grid">
         <div>
-          <p className="read">{d.info?.extract || d.blurb}</p>{d.info?.extract && <p className="muted small">Description: <a className="link" href={d.info.pageUrl} target="_blank" rel="noreferrer noopener">Wikipedia</a> ({d.info.license}).</p>}
+          <p className="read">{d.info?.extract || d.blurb}</p>{d.info?.extract && <SourceCredit info={d.info} />}
           <dl className="facts">
             <div><dt>Best time</dt><dd>{d.bestTime}</dd></div>
             <div><dt>Lean, per day <i className="est-tag">estimate</i></dt><dd>{money(d.budget.budget)}</dd></div>

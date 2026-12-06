@@ -14,7 +14,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { useDraft } from '../lib/draft.jsx';
 import { analyseSchedule } from '../lib/schedule.js';
-import { STATUS, initials, money, placeStyle, timeAgo, toneFor, useDestinations } from '../lib/util.js';
+import { CATEGORIES, STATUS, initials, money, placeStyle, timeAgo, toneFor, useDestinations } from '../lib/util.js';
 
 function LockedPreview({ it, nextUrl }) {
   return (
@@ -26,9 +26,34 @@ function LockedPreview({ it, nextUrl }) {
         <LockIcon size={20} aria-hidden="true" />
         <h2>There’s more to this journey</h2>
         <p>Sign in to explore the complete itinerary, discover all the stops, view estimated costs and save this trip.</p>
-        <p className="muted small">{it.lockedStops} more {it.lockedStops === 1 ? 'stop' : 'stops'} across {it.days} {it.days === 1 ? 'day' : 'days'}.</p>
+        {it.lockedStops > 0 && <p className="muted small">{it.lockedStops} more {it.lockedStops === 1 ? 'stop' : 'stops'} across {it.days} {it.days === 1 ? 'day' : 'days'}.</p>}
         <div className="tl-edit-row"><Link className="btn btn-go" to={`/login?next=${encodeURIComponent(nextUrl)}`}>Sign in to continue</Link><Link className="btn btn-outline" to={`/signup?next=${encodeURIComponent(nextUrl)}`}>Create an account</Link></div>
       </div>
+    </div>
+  );
+}
+
+// What a signed-out visitor sees: one stop from day 1, then a sign-in prompt. Days and stops that are hidden are NOT drawn as empty days:
+// the server never sent them, so the page only says that more exists (a count, nothing about what it is).
+function GuestTeaser({ it, nextUrl }) {
+  const a = it.activities[0];
+  const cat = a && (CATEGORIES[a.category] || CATEGORIES.sightseeing);
+  return (
+    <div className="teaser">
+      {a && (
+        <section className="tl-day" aria-label="Preview of the first stop">
+          <header className="tl-head"><h3>Day 1 <span className="muted small">preview</span></h3></header>
+          <ol className="tl-list">
+            <li className="tl-row">
+              <div className="tl-time">{a.time || <span className="muted">–</span>}{a.endTime && <small>{a.endTime}</small>}</div>
+              <div className="tl-node" aria-hidden="true" style={{ '--cat': cat.color }}>1</div>
+              <div className="tl-body"><div className="tl-title"><span className="tl-name tl-static">{a.activity}</span></div><div className="tl-meta"><span className="tl-cat" style={{ '--cat': cat.color }}>{cat.label}</span></div></div>
+              <div className="tl-cost" />
+            </li>
+          </ol>
+        </section>
+      )}
+      <LockedPreview it={it} nextUrl={nextUrl} />
     </div>
   );
 }
@@ -67,7 +92,7 @@ export default function Itinerary() {
 
   const tone = toneFor(list, it.destinationSlug || it.destination);
   const here = `${loc.pathname}`;
-  const total = guest ? it.estimatedBudget : it.activities.reduce((s, a) => s + (a.cost || 0), 0);
+  const total = guest ? 0 : it.activities.reduce((s, a) => s + (a.cost || 0), 0);
   const byCategory = guest ? {} : it.activities.reduce((m, a) => ({ ...m, [a.category]: (m[a.category] || 0) + (a.cost || 0) }), {});
   const needLogin = () => { toast('Sign in to do that.', 'warn'); nav(`/login?next=${encodeURIComponent(here)}`); };
 
@@ -100,7 +125,7 @@ export default function Itinerary() {
             <Link to={`/traveller/${it.creator.id}`} className="by"><span className="avatar" aria-hidden="true">{initials(it.creator.name)}</span>{it.creator.name}</Link>
             <span className="muted">{timeAgo(it.createdAt)}</span>
             <Rating value={it.rating.average} count={it.rating.count} />
-            <span className="total">{money(total, it.currency)} {guest ? 'approx.' : 'estimated'}</span>
+            {!guest && <span className="total">{money(total, it.currency)} estimated</span>}
             <AIBadge it={it} />
           </p>
           {it.actualTotal != null && <p className="muted">Planned {money(total, it.currency)} · actually spent {money(it.actualTotal, it.currency)}{it.actualTotal > total ? ' (over plan)' : ''}</p>}
@@ -151,8 +176,7 @@ export default function Itinerary() {
       {tab === 'plan' && (
         <div className="doc-grid">
           <div>
-            <Timeline itinerary={it} activeDay={day} onDayChange={setDay} selected={sel} onSelect={setSel} byIndex={sched.byIndex} hideCosts={guest} />
-            {guest && it.lockedStops > 0 && <LockedPreview it={it} nextUrl={here} />}
+            {guest ? <GuestTeaser it={it} nextUrl={here} /> : <Timeline itinerary={it} activeDay={day} onDayChange={setDay} selected={sel} onSelect={setSel} byIndex={sched.byIndex} />}
           </div>
           {!guest && (
             <div className="doc-side">

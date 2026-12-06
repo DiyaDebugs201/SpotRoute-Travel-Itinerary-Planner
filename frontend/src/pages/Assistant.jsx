@@ -2,7 +2,7 @@
 // until the traveller reviews the list and presses Apply.
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, Check, X } from 'lucide-react';
+import { Send, Check, X, ArrowLeft } from 'lucide-react';
 import MapPanel from '../components/MapPanel.jsx';
 import Timeline from '../components/Timeline.jsx';
 import { Empty } from '../components/bits.jsx';
@@ -12,7 +12,7 @@ import { useToast } from '../lib/toast.jsx';
 import { applyChanges, totalCost, useDraft } from '../lib/draft.jsx';
 import { money } from '../lib/util.js';
 
-const SUGGESTIONS = ['Make day 2 more relaxed', 'Add a good dinner spot on day 1', 'Cut the cost by about 20%', 'Swap the busiest stop for something quieter'];
+const SUGGESTIONS = ['Make day 2 more relaxed', 'Add lunch on day 1', 'Plan day 3 around local food', 'Cut the cost by about 20%'];
 
 function Diff({ change, it }) {
   const before = change.index != null ? it.activities[change.index] : null;
@@ -32,8 +32,28 @@ export default function Assistant() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [mine, setMine] = useState([]);
+  const [ai, setAi] = useState(null);
   const end = useRef(null);
   const ownsDraft = Boolean(user && draft && String(draft.creator?.id) === String(user.id));
+
+  useEffect(() => { api('/ai/status').then(setAi).catch(() => {}); }, []);
+
+  // The conversation survives leaving for the trip page and coming back (kept in this browser tab only). Proposals that were still
+  // waiting refer to the stop list as it was, so after a reload they are marked out of date instead of being applied to the wrong stops.
+  const chatKey = draft ? `spotroute.assistant.${draft.id || 'unsaved'}` : null;
+  const loadedKey = useRef(null);
+  useEffect(() => {
+    if (!chatKey || loadedKey.current === chatKey) return;
+    loadedKey.current = chatKey;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(chatKey) || '[]');
+      setMsgs(saved.map((m) => (m.state === 'pending' ? { ...m, state: 'stale' } : m)));
+    } catch { setMsgs([]); }
+  }, [chatKey]);
+  useEffect(() => {
+    if (!chatKey || loadedKey.current !== chatKey) return;
+    try { sessionStorage.setItem(chatKey, JSON.stringify(msgs.slice(-30).map(({ base, ...m }) => ({ ...m, base: base ? { activities: base.activities, currency: base.currency } : undefined })))); } catch { /* storage unavailable: the chat just is not remembered */ }
+  }, [msgs, chatKey]);
 
   useEffect(() => { if (user && !draft) api('/itineraries/mine').then(setMine).catch(() => {}); }, [user, draft]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, busy]);
@@ -41,8 +61,8 @@ export default function Assistant() {
   if (!user) {
     return (
       <div className="page narrow">
-        <h1 className="h-page">Travel assistant</h1>
-        <Empty title="Sign in to use the assistant" action={<div className="doc-actions"><Link className="btn btn-go" to="/login?next=%2Fassistant">Sign in</Link><Link className="btn btn-outline" to="/signup?next=%2Fassistant">Create an account</Link></div>}>
+        <h1 className="h-page">SpotRoute AI</h1>
+        <Empty title="Sign in to use SpotRoute AI" action={<div className="doc-actions"><Link className="btn btn-go" to="/login?next=%2Fassistant">Sign in</Link><Link className="btn btn-outline" to="/signup?next=%2Fassistant">Create an account</Link></div>}>
           The assistant works on your own saved itineraries and can change them, so it needs an account. You can still browse community plans and plan manually without one.
         </Empty>
       </div>
@@ -51,7 +71,7 @@ export default function Assistant() {
   if (!draft) {
     return (
       <div className="page narrow">
-        <h1 className="h-page">Travel assistant</h1>
+        <h1 className="h-page">SpotRoute AI</h1>
         <Empty title="Choose an itinerary to work on" action={<Link className="btn" to="/plan">Plan a new trip</Link>}>
           The assistant edits a specific plan, so open one first.
         </Empty>
@@ -107,8 +127,13 @@ export default function Assistant() {
   return (
     <div className="page assistant">
       <section className="chat" aria-label="Conversation">
-        <h1 className="h-page">Travel assistant</h1>
-        <p className="muted chat-ctx">Working on <strong>{draft.title}</strong></p>
+        <nav className="assist-back" aria-label="Itinerary">
+          {draft.id ? <Link className="btn btn-sm btn-outline" to={`/itineraries/${draft.id}`}><ArrowLeft size={14} aria-hidden="true" /> View full itinerary</Link> : <Link className="btn btn-sm btn-outline" to="/plan/edit"><ArrowLeft size={14} aria-hidden="true" /> Back to the editor</Link>}
+          <span className="muted small">{draft.id ? 'Your conversation is kept here. Use the Assistant button on the trip page to return.' : 'This trip is not saved yet. Your changes stay in the editor.'}</span>
+        </nav>
+        <h1 className="h-page">SpotRoute AI</h1>
+        <p className="lede lede-sm">Your intelligent travel planning assistant</p>
+        <p className="muted chat-ctx">Working on <strong>{draft.title}</strong>{draft.destination ? ` · ${draft.destination}` : ''} · {draft.days} {draft.days === 1 ? 'day' : 'days'}</p>
         <div className="chat-log">
           {msgs.length === 0 && (
             <div className="chat-start">
@@ -133,10 +158,11 @@ export default function Assistant() {
           {busy && <div className="msg msg-assistant"><p className="muted">Thinking…</p></div>}
           <div ref={end} />
         </div>
+        <p className="muted small powered" title={ai?.model ? `Model: ${ai.model}` : undefined}>{ai ? (ai.provider === 'gemini' ? 'Powered by Google Gemini' : 'Offline demo assistant: no AI key is set on the server, so it understands a fixed set of requests.') : ' '}</p>
         <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(text); }}>
           <label htmlFor="msg" className="sr">Message</label>
           <input id="msg" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Make day 2 more relaxed" maxLength={600} autoComplete="off" />
-          <button className="btn btn-go" type="submit" disabled={busy || !text.trim()}><Send size={16} aria-hidden="true" /> Send</button>
+          <button className="btn btn-ai" type="submit" disabled={busy || !text.trim()}><Send size={16} aria-hidden="true" /> Send</button>
         </form>
       </section>
 

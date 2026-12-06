@@ -38,8 +38,10 @@ export const myStats = async (req, res) => {
   const byCategory = {};
   let budget = 0;
   const places = [];
+  // Planned = the sum of what each stop is planned to cost right now (not a stored total that can go stale after an edit).
+  const plannedOf = (t) => t.activities.reduce((sum, a) => sum + (Number(a.cost) || 0), 0);
   for (const t of trips) {
-    budget += t.estimatedBudget || 0;
+    budget += plannedOf(t);
     for (const a of t.activities) {
       byCategory[a.category] = (byCategory[a.category] || 0) + (a.cost || 0);
       places.push(a.location || a.activity);
@@ -71,7 +73,7 @@ export const myStats = async (req, res) => {
     plannedBudget: budget,
     statusCounts: { upcoming: trips.filter((t) => (t.status || 'upcoming') === 'upcoming').length, in_progress: trips.filter((t) => t.status === 'in_progress').length, completed: trips.filter((t) => t.status === 'completed').length },
     actualSpent: withActuals.reduce((s, t) => s + spentMinor.get(String(t._id)), 0) / 100,
-    plannedForTripsWithActuals: withActuals.reduce((s, t) => s + (t.estimatedBudget || 0), 0),
+    plannedForTripsWithActuals: withActuals.reduce((s, t) => s + plannedOf(t), 0),
     tripsWithActuals: withActuals.length,
     saved,
     likesReceived: trips.reduce((s, t) => s + t.likes.length, 0),

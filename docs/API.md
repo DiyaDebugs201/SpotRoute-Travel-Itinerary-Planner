@@ -15,6 +15,7 @@ Legend: **open** = no token needed, **opt** = token optional (changes what you r
 |---|---|---|---|
 | GET | /destinations, /destinations/:slug | open | the 10 curated "featured" destinations, plus cached photo (with author + licence) when available |
 | GET | /places/search?q= | open, rate limited | geocoder search (Nominatim or Geoapify). q < 3 chars returns `[]` without calling the provider. Also returns matching featured destinations in `curated` |
+| GET | /places/at?lat=&lng=&name= | signed in, 30/min | details for one stop: Wikipedia text + OSM facts (address, website, phone, opening hours, stars) if the name matches within 150 m; `{place, info, osm, osmError}` |
 | GET | /places/:id | open | place by geocoder id (`n123`, `w45`, `r6`) or `curated:<slug>`; adds Wikipedia description + Commons photo only when a confident, licensed match exists; curated budget and best-time only within 60 km of a featured destination |
 | GET | /places/:id/attractions | open | nearby attractions from OpenStreetMap (Overpass). No ratings, photos or prices |
 
@@ -26,7 +27,7 @@ Provider failures return 502/503/504 with `code` (`provider_unavailable`, `provi
 | GET | /itineraries?q=&destination=&placeId=&status=&sort= | opt | public trips, **summary shape**: counts (`activityCount`, `placeCount`), cover, rating, creator, `aiAssisted`. No stops |
 | GET | /itineraries/mine, /saved | auth | own trips (with `status`, `budgetLimit`, `actualTotal`) / bookmarked public trips |
 | POST | /itineraries | auth | creates. `creationMethod` ('manual' default, or 'ai'), `shared` and `status` are taken from the body at creation only |
-| GET | /itineraries/:id | opt | **owner**: full + `budgetLimit`, `actualTotal`. **Signed in, public trip**: full plan. **Guest, public trip**: server-built preview (`preview:true`, `access:'guest'`, first ≤ 2 Day-1 stops with only day/time/endTime/activity/category/location, `lockedStops`, ≤ 2 reviews truncated to 140 chars). Private: 404 for everyone but the owner |
+| GET | /itineraries/:id | opt | **owner**: full + `budgetLimit`, `actualTotal`. **Signed in, public trip**: full plan. **Guest, public trip**: server-built preview (`preview:true`, `access:'guest'`, the first Day-1 stop with only day/time/endTime/activity/category, `lockedStops`, ≤ 2 reviews truncated to 140 chars). Private: 404 for everyone but the owner |
 | PUT | /itineraries/:id | owner | images, status and attribution are NOT taken from the body. `aiAssisted` can only go false→true |
 | DELETE | /itineraries/:id | owner | cascades: reviews, expenses, stored photo files |
 | PATCH | /itineraries/:id/share | owner | `{shared}` |
@@ -66,3 +67,10 @@ Categories: accommodation, food, transport, sightseeing, adventure, shopping, ot
 ## Users
 | GET | /users/me/stats | auth | counts by status, planned vs actual totals, recent activity (private/deleted items excluded) |
 | GET | /users/:id | open | public profile: public trips only |
+
+## Notes added in the SpotRoute update
+- `GET /places/search`: each result has `match` (`exact` | `close` | `different`); the response has `exactMatch`. Results are sorted exact, close, different.
+- `GET /places/:id/attractions` and the stays search: `stale: true` and `savedMinutesAgo` appear when a saved result is returned because providers failed or timed out.
+- Guest `GET /itineraries/:id` preview: one stop (`day, time, endTime, activity, category`), no `estimatedBudget`, `place`, counts or notes; `lockedStops` is the number hidden.
+- `POST /ai/assistant`: replies may include `notes` (changes rejected or moved by the server, e.g. a meal moved to a free slot) and `needsScope` (a bulk removal waiting for the user to say which day). Adds must name a valid day. `meta` reports the model that actually answered and a `fallback` flag.
+- `GET /users/me/stats`: planned budget is the sum of stop costs.

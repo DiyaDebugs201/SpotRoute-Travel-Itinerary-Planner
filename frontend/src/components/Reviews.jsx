@@ -47,7 +47,7 @@ export default function Reviews({ itineraryId, reviews, user, owner, shared, rel
         <ul className="review-list">
           {reviews.map((r) => (
             <li key={r.id}>
-              <div className="review-top"><span className="avatar" aria-hidden="true">{initials(r.user.name)}</span><strong>{r.user.name}</strong><Rating value={r.rating} count={1} size={14} /><span className="muted">{timeAgo(r.createdAt)}</span></div>
+              <div className="review-top"><span className="avatar" aria-hidden="true">{initials(r.user.name)}</span><strong>{r.user.name}</strong><Rating value={r.rating} count={1} size={16} stars /><span className="muted">{timeAgo(r.createdAt)}</span></div>
               <p>{r.comment}</p>
               {user && String(r.user.id) === String(user.id) && !editing && (
                 <div className="tl-edit-row"><button type="button" className="btn btn-sm btn-quiet" onClick={() => { setEditing(true); setF({ rating: r.rating, comment: r.comment }); }}><Pencil size={13} aria-hidden="true" /> Edit</button><button type="button" className="btn btn-sm btn-quiet" onClick={del}><Trash2 size={13} aria-hidden="true" /> Delete</button></div>

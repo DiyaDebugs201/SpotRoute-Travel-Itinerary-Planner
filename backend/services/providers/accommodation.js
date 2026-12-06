@@ -14,7 +14,7 @@
 //   as `search` below that fills `price` ({ amount, currency, nights, guests, rooms, conditions }), set
 //   priceStatus 'live', and register it in PROVIDERS. Never fill price with estimates.
 import { ProviderError, haversineKm } from './http.js';
-import { STAY_TYPES, staysNear } from './places.js';
+import { STAY_TYPES, staysNearDetailed } from './places.js';
 
 const ymd = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !Number.isNaN(new Date(s).getTime()) ? s : '');
 
@@ -32,12 +32,12 @@ const osm = {
   label: 'OpenStreetMap',
   live: false,
   async search({ near, radiusM, types, destinationName, checkIn, checkOut, guests, rooms }) {
-    const stays = await staysNear(near, { radiusM, types });
-    return stays.map((s) => ({
+    const { stays, stale, ageMs } = await staysNearDetailed(near, { radiusM, types });
+    return { stale, ageMs, stays: stays.map((s) => ({
       ...s,
       photo: null, rating: null, price: null, priceStatus: 'not_available', availability: 'unchecked',
       links: { website: s.website, ...externalLinks({ name: `${s.name} ${destinationName || ''}`.trim(), checkIn, checkOut, guests, rooms }) },
-    }));
+    })) };
   },
 };
 
@@ -56,12 +56,14 @@ export async function searchStays(params) {
   const types = (params.types || []).filter((t) => STAY_TYPES.includes(t));
   const guests = Math.min(20, Math.max(1, Math.round(Number(params.guests) || 2)));
   const rooms = Math.min(10, Math.max(1, Math.round(Number(params.rooms) || 1)));
-  let stays = await provider.search({ ...params, types, checkIn, checkOut, guests, rooms });
+  const found = await provider.search({ ...params, types, checkIn, checkOut, guests, rooms });
+  let stays = found.stays;
   const ignored = [];
   if (params.budgetMin || params.budgetMax) ignored.push('budget'); // no prices, so a price filter cannot be honoured
   if (params.reference) stays = stays.map((s) => ({ ...s, distanceFromReferenceKm: Math.round(haversineKm(params.reference, s) * 10) / 10 })).sort((a, b) => a.distanceFromReferenceKm - b.distanceFromReferenceKm);
   return {
     provider: provider.id, source: provider.label, live: provider.live,
+    stale: Boolean(found.stale), savedMinutesAgo: found.stale ? Math.round((found.ageMs || 0) / 60_000) : null, // true = the map service is down and these are saved results
     query: { checkIn, checkOut, guests, rooms, types },
     appliedFilters: ['location', 'radius', ...(types.length ? ['type'] : []), ...(params.reference ? ['distance from stop'] : [])],
     ignoredFilters: ignored,

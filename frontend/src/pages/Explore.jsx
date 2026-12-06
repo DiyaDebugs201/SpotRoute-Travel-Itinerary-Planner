@@ -13,6 +13,7 @@ export default function Explore() {
   const [tag, setTag] = useState('');
   const tags = useMemo(() => [...new Set(list.flatMap((d) => d.tags))].sort(), [list]);
   const [found, setFound] = useState(null);
+  const [exact, setExact] = useState(true);
   const [ferr, setFerr] = useState('');
   const [fbusy, setFbusy] = useState(false);
   // Any place in the world: a real geocoder search, kept separate from the featured list.
@@ -22,7 +23,7 @@ export default function Explore() {
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       setFbusy(true); setFerr('');
-      api(`/places/search${qs({ q: t })}`, { signal: ctrl.signal }).then((r) => setFound(r.results)).catch((e) => { if (e.name !== 'AbortError') { setFerr(e.message); setFound(null); } }).finally(() => setFbusy(false));
+      api(`/places/search${qs({ q: t })}`, { signal: ctrl.signal }).then((r) => { setFound(r.results); setExact(r.exactMatch !== false); }).catch((e) => { if (e.name !== 'AbortError') { setFerr(e.message); setFound(null); } }).finally(() => setFbusy(false));
     }, 500);
     return () => { clearTimeout(timer); ctrl.abort(); };
   }, [q]);
@@ -62,7 +63,10 @@ export default function Explore() {
           {fbusy && <p className="muted">Searching…</p>}
           {ferr && <p className="form-error" role="alert">{ferr}</p>}
           {found && found.length === 0 && !fbusy && <p className="muted">No places found. Check the spelling or try a larger nearby town.</p>}
-          {found && found.length > 0 && <ul className="place-results">{found.map((p) => <li key={p.id}><Link to={`/place/${p.id}`}><strong>{p.name}</strong><span className="muted">{p.displayName}</span></Link></li>)}</ul>}
+          {found && found.length > 0 && !exact && !fbusy && (
+            <p className="dym" role="status"><strong>No place is named “{q.trim()}” in the map data.</strong> These are the closest names the search service returned, and they may be different places. Check the region before you open one, or try another spelling or a nearby larger town.</p>
+          )}
+          {found && found.length > 0 && <ul className="place-results">{found.map((p) => <li key={p.id}><Link to={`/place/${p.id}`}><strong>{p.name}{p.match === 'close' && <span className="match-tag close"> similar name</span>}{p.match === 'different' && <span className="match-tag"> different name</span>}</strong><span className="muted">{p.displayName}</span></Link></li>)}</ul>}
         </section>
       )}
     </div>

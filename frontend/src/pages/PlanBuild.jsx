@@ -82,7 +82,7 @@ function AIForm({ onDone, initial }) {
       <div className="field"><label htmlFor="ai-n">Anything else?</label><textarea id="ai-n" className="input" rows={3} maxLength={600} value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="No early mornings." /></div>
       {err && <p className="form-error" role="alert">{err}</p>}
       <button className="btn btn-go" type="submit"><Sparkles size={16} aria-hidden="true" /> Generate itinerary</button>
-      {meta && <p className="ai-note">{meta.provider === 'gemini' ? `Planned by ${meta.model}.` : 'Demo planner is active: curated destinations get hand-written plans; other places get a plan built from real nearby attractions on OpenStreetMap, with costs left at 0 (not estimated). Add GEMINI_API_KEY on the server for full AI planning.'}</p>}
+      {meta && <p className="ai-note">{meta.provider === 'gemini' ? `Planned by SpotRoute AI, powered by Google Gemini (${meta.model}${meta.fallback ? ', backup model' : ''}).` : 'Demo planner is active: curated destinations get hand-written plans; other places get a plan built from real nearby attractions on OpenStreetMap, with costs left at 0 (not estimated). Add GEMINI_API_KEY on the server for full AI planning.'}</p>}
     </form>
   );
 }

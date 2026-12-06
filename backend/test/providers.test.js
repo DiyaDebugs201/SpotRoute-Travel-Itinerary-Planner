@@ -14,7 +14,7 @@ let P;
 before(async () => {
   Object.assign(process.env, {
     NOMINATIM_URL: `${M}/nominatim`, OVERPASS_URL: `${M}/overpass`, WIKIPEDIA_API: `${M}/wiki/w/api.php`, COMMONS_API: `${M}/commons/w/api.php`,
-    OSRM_ROUTE_URL_DRIVING: `${M}/osrm/driving/route/v1/driving`, OSRM_ROUTE_URL_WALKING: `${M}/osrm/walking/route/v1/driving`, OSRM_ROUTE_URL_CYCLING: `${M}/osrm/cycling/route/v1/driving`, PROVIDER_CONTACT: 'test@example.invalid',
+    OSRM_ROUTE_URL_DRIVING: `${M}/osrm/driving/route/v1/driving`, OSRM_ROUTE_URL_WALKING: `${M}/osrm/walking/route/v1/driving`, OSRM_ROUTE_URL_CYCLING: `${M}/osrm/cycling/route/v1/driving`, PROVIDER_CONTACT: 'test@example.invalid', WIKI_GAP_MS: '0',
   });
   child = spawn(process.execPath, [path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../tools/mock-providers/server.js')], { env: { ...process.env, MOCK_PORT: String(PORT) }, stdio: 'ignore' });
   for (let i = 0; i < 40; i++) { try { await fetch(`${M}/x`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }

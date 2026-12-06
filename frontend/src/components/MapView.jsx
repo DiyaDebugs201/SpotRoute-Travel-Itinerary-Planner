@@ -44,7 +44,7 @@ export default function MapView({ activities = [], activeDay = 0, selected = -1,
       const pts = r?.geometry?.length ? r.geometry : list.map((a) => [a.lat, a.lng]);
       if (lines && list.length > 1) {
         const real = r?.kind === 'route';
-        L.polyline(pts, { color: active ? '#C81B45' : '#4F6663', weight: active ? 4 : 2, opacity: active ? 0.9 : 0.35, dashArray: real ? null : '3 8', lineCap: 'round' }).addTo(layer.current);
+        L.polyline(pts, { color: active ? '#C63D14' : '#5B6470', weight: active ? 4 : 2, opacity: active ? 0.9 : 0.35, dashArray: real ? null : '3 8', lineCap: 'round' }).addTo(layer.current);
       }
       list.forEach((a, i) => {
         const m = L.marker([a.lat, a.lng], { icon: pin(i + 1, active, a.index === selected), keyboard: true, title: `${i + 1}. ${a.activity}`, zIndexOffset: a.index === selected ? 1000 : 0 }).addTo(layer.current);
@@ -53,7 +53,7 @@ export default function MapView({ activities = [], activeDay = 0, selected = -1,
         markers.current.set(a.index, m);
       });
     });
-    if (meRoute?.geometry?.length) L.polyline(meRoute.geometry, { color: '#17797B', weight: 4, opacity: 0.9, dashArray: meRoute.kind === 'route' ? null : '3 8' }).addTo(layer.current);
+    if (meRoute?.geometry?.length) L.polyline(meRoute.geometry, { color: '#0E6370', weight: 4, opacity: 0.9, dashArray: meRoute.kind === 'route' ? null : '3 8' }).addTo(layer.current);
     if (me) L.marker([me.lat, me.lng], { icon: meIcon, title: 'You are here', interactive: false }).addTo(layer.current);
   }, [activities, activeDay, selected, routes, me, meRoute]);
 

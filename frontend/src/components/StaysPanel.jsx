@@ -1,7 +1,7 @@
 // Places to stay near a chosen anchor: the destination, the first stop, one day's stops or a selected stop.
 // Data is real OpenStreetMap listings. There are NO prices or availability from this source, and the panel says so.
 import { useState } from 'react';
-import { BedDouble, ExternalLink, Loader2 } from 'lucide-react';
+import { BedDouble, ExternalLink, Loader2, RotateCw } from 'lucide-react';
 import { api, qs } from '../lib/api.js';
 import { km } from '../lib/util.js';
 
@@ -25,7 +25,7 @@ export default function StaysPanel({ itinerary, selected = -1 }) {
   const a = anchors.find((x) => x.key === anchor) || anchors[0];
 
   async function search(e) {
-    e.preventDefault(); setErr('');
+    e?.preventDefault?.(); setErr('');
     if (!a) return;
     if (f.checkIn && f.checkOut && f.checkOut <= f.checkIn) { setErr('Check-out must be after check-in.'); return; }
     setBusy(true);
@@ -47,9 +47,10 @@ export default function StaysPanel({ itinerary, selected = -1 }) {
         <fieldset className="field stay-types"><legend>Type</legend><div className="chips">{TYPES.map(([v, t]) => <button key={v} type="button" className={`chip ${types.includes(v) ? 'on' : ''}`} aria-pressed={types.includes(v)} onClick={() => setTypes(types.includes(v) ? types.filter((x) => x !== v) : [...types, v])}>{t}</button>)}</div></fieldset>
         <button className="btn" type="submit" disabled={busy}>{busy ? <><Loader2 size={14} className="spin" aria-hidden="true" /> Searching…</> : 'Find places to stay'}</button>
       </form>
-      {err && <p className="form-error" role="alert">{err}</p>}
+      {err && <div className="notice notice-warn" role="alert"><p><b>We could not search for places to stay.</b> {err} This does not mean there are none nearby.</p><button type="button" className="btn btn-sm btn-outline" disabled={busy} onClick={() => search()}><RotateCw size={13} aria-hidden="true" /> Try again</button></div>}
       {res && (
         <div aria-live="polite">
+          {res.stale && <p className="notice" role="status">The map service is not answering, so these are saved results from about {res.savedMinutesAgo} minutes ago.</p>}
           <p className="notice">Prices and availability are <b>not available</b> from this source ({res.source || 'OpenStreetMap'}). SpotRoute does not estimate them. Use the links to check dates, rooms and prices on the booking site.{res.ignoredFilters?.length ? ` Not applied: ${res.ignoredFilters.join(', ')}.` : ''}</p>
           {res.stays?.length === 0 ? <p className="muted">No matching places are mapped within this distance. Try a wider radius or another type.</p> : (
             <ul className="stay-list">

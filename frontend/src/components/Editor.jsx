@@ -22,7 +22,7 @@ function ScheduleReport({ result, onSortDay, days, onFix, fixing }) {
       <h3 className="h-small">Schedule check</h3>
       <p className="muted small">{counts.error} conflict{counts.error === 1 ? '' : 's'}, {counts.warning} travel warning{counts.warning === 1 ? '' : 's'}, {counts.info} note{counts.info === 1 ? '' : 's'}. Nothing is changed unless you choose to.</p>
       <ul>
-        {issues.map((i) => <li key={i.id} className={`issue issue-${i.severity}`}><b>{i.severity === 'error' ? 'Conflict' : i.severity === 'warning' ? 'Travel time' : 'Note'}</b> {i.message}</li>)}
+        {issues.map((i) => <li key={i.id} className={`issue issue-${i.severity}`}><b>{i.severity === 'error' ? 'Schedule conflict:' : i.severity === 'warning' ? 'Travel time:' : 'Note:'}</b> {i.message}</li>)}
       </ul>
       <div className="tl-edit-row">
         {[...new Set(issues.filter((i) => i.type === 'order').map((i) => i.day))].map((d) => <button key={d} type="button" className="btn btn-sm btn-outline" onClick={() => onSortDay(d)}>Sort day {d} by start time</button>)}
@@ -126,6 +126,7 @@ export default function Editor({ draft, setDraft, header = true, assistantAvaila
         </div>
         <div className="doc-side">
           <MapPanel activities={draft.activities} activeDay={activeDay} selected={selected} onPick={setSelected} onTravel={(t, m) => { setTravel(t); setMode(m); }} />
+          {draft.activities.some((a) => !String(a.activity || '').trim()) && <p className="notice" role="status">{draft.activities.filter((a) => !String(a.activity || '').trim()).length} stop(s) have no name. Stops without a name are not saved: give each one a name or delete it.</p>}
           <ScheduleReport result={sched} days={draft.days} onSortDay={(d) => setDraft((it) => sortByTimeInDay(it, d))} onFix={fixConflicts} fixing={fixing} />
           <h3 className="h-small">Where the money goes</h3>
           <BudgetBars byCategory={byCategory} currency={draft.currency} />

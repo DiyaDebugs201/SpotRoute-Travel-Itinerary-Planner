@@ -33,7 +33,7 @@ export async function saveImage(buf, ext, publicBase) {
   const cfg = cloudConfig();
   if (cfg) {
     const timestamp = Math.floor(Date.now() / 1000);
-    const folder = 'spotroute';
+    const folder = 'roamio';
     const signature = crypto.createHash('sha1').update(`folder=${folder}&timestamp=${timestamp}${cfg.secret}`).digest('hex');
     const form = new FormData();
     form.set('file', new Blob([buf], { type: MIME[ext] }), `upload.${ext}`);

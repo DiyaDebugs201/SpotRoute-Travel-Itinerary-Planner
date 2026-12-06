@@ -1,4 +1,4 @@
-// One-off, safe-to-repeat migration from SpotRoute v2 to v3. Run:  npm run migrate
+// One-off, safe-to-repeat migration from SpotRoute (formerly Roamio AI) v2 to v3. Run:  npm run migrate
 // It only ADDS missing fields; it never removes or rewrites existing content.
 //   - activities get a stable `id`
 //   - aiAssisted / creationMethod are derived from the old aiGenerated flag
@@ -9,7 +9,7 @@ import 'dotenv/config';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 
-await mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/spotroute');
+await mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/roamio');
 const col = mongoose.connection.collection('itineraries');
 let touched = 0;
 for await (const doc of col.find({})) {

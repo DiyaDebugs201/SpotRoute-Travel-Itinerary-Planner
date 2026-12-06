@@ -111,7 +111,7 @@
     {
       "name": "geolocation: nothing location-like persisted in browser storage",
       "pass": true,
-      "extra": "[[\"spotroute.token\"],[]]"
+      "extra": "[[\"roamio.token\"],[]]"
     },
     {
       "name": "stays: results listed with honest price/availability labels",

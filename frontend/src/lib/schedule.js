@@ -12,6 +12,9 @@ export const toMin = (t) => {
   return h < 24 && mi < 60 ? h * 60 + mi : null;
 };
 export const fmtTime = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+// A stop with no name must never print as empty quotes. Names are shown plainly; minutes are always spelled out.
+const nm = (a) => String(a.activity || '').trim() || 'An untitled stop';
+const mins = (n) => `${n} minute${n === 1 ? '' : 's'}`;
 const span = (a) => `${a.time}${a.endTime ? `–${a.endTime}` : ''}`;
 
 const rad = (d) => (d * Math.PI) / 180;
@@ -41,8 +44,8 @@ export function analyseSchedule(activities, { travel = {}, mode = 'walking' } = 
   for (const [day, list] of byDay) {
     // 1. Invalid times
     for (const a of list) {
-      if (a.endTime && a.s == null) add({ type: 'invalid_time', severity: 'error', day, indexes: [a.index], message: `“${a.activity}” has an end time but no start time.` });
-      else if (a.e != null && a.s != null && a.e <= a.s) add({ type: 'invalid_time', severity: 'error', day, indexes: [a.index], message: `“${a.activity}” ends (${a.endTime}) at or before it starts (${a.time}).` });
+      if (a.endTime && a.s == null) add({ type: 'invalid_time', severity: 'error', day, indexes: [a.index], message: `${nm(a)} has an end time but no start time.` });
+      else if (a.e != null && a.s != null && a.e <= a.s) add({ type: 'invalid_time', severity: 'error', day, indexes: [a.index], message: `${nm(a)} ends (${a.endTime}) at or before it starts (${a.time}).` });
     }
     const timed = list.filter((a) => a.s != null && !(a.e != null && a.e <= a.s));
 
@@ -56,10 +59,10 @@ export function analyseSchedule(activities, { travel = {}, mode = 'walking' } = 
             const end = second.e != null ? Math.min(first.e, second.e) : first.e;
             const minutes = second.e != null ? end - second.s : null; // if the second stop has no end time, the overlap length is unknown
             add({ type: 'overlap', severity: 'error', day, indexes: [first.index, second.index], minutes,
-              message: `“${first.activity}” (${span(first)}) overlaps “${second.activity}” (${span(second)})${minutes != null ? ` by ${minutes} min` : ` (it starts before the first one ends)`}.` });
+              message: minutes != null ? `${nm(first)} (${span(first)}) overlaps with ${nm(second)} (${span(second)}) by ${mins(minutes)}.` : `${nm(second)} (${span(second)}) starts before ${nm(first)} (${span(first)}) ends.` });
           }
         } else if (first.s === second.s && first.index !== second.index) {
-          add({ type: 'overlap', severity: 'error', day, indexes: [first.index, second.index], minutes: null, message: `“${first.activity}” and “${second.activity}” both start at ${first.time}.` });
+          add({ type: 'overlap', severity: 'error', day, indexes: [first.index, second.index], minutes: null, message: `${nm(first)} and ${nm(second)} both start at ${first.time}.` });
         }
       }
     }
@@ -77,7 +80,7 @@ export function analyseSchedule(activities, { travel = {}, mode = 'walking' } = 
       if (need > gap) {
         const basis = real ? 'route' : 'estimate';
         add({ type: 'travel', severity: real ? 'warning' : 'info', basis, day, indexes: [A.index, B.index], minutes: need - gap,
-          message: `“${A.activity}” ends ${A.endTime} and “${B.activity}” starts ${B.time}: ${gap} min between them, but the ${basis === 'route' ? `${mode} route takes about ${need} min` : `straight-line estimate is about ${need} min (not a real route)`}.` });
+          message: `${nm(A)} ends at ${A.endTime} and ${nm(B)} starts at ${B.time}: there are ${mins(gap)} between them, but the ${basis === 'route' ? `${mode} route takes about ${mins(need)}` : `straight-line estimate is about ${mins(need)} (not a real route)`}.` });
       }
     }
 

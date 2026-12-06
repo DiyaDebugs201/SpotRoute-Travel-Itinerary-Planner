@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test test/ai.test.js test/storage.test.js test/gemini.test.js test/schedule.test.js test/budget.test.js test/providers.test.js",
+    "test": "node --test test/ai.test.js test/storage.test.js test/gemini.test.js test/schedule.test.js test/budget.test.js test/providers.test.js test/phase.test.js",
     "migrate": "node scripts/migrate-v3.js",
     "ai:check": "node scripts/ai-check.js",
     "test:e2e": "node --test test/e2e.test.js test/features.test.js"

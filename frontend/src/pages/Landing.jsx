@@ -27,9 +27,12 @@ export default function Landing() {
 
   return (
     <>
+      <div className="hero-stage">
+        <span className="blob blob-a" aria-hidden="true" /><span className="blob blob-b" aria-hidden="true" /><span className="blob blob-c" aria-hidden="true" />
       <section className="hero">
         <div className="hero-copy">
-          <h1>Tell us where.<br />We&rsquo;ll draw the route.</h1>
+          <p className="eyebrow">AI trip planner on a real map</p>
+          <h1>Tell us where.<br />We&rsquo;ll draw the <em>route</em>.</h1>
           <p className="hero-sub">SpotRoute turns a sentence into a day-by-day itinerary on a real map. Edit any stop, ask the assistant to change it, then share it or borrow someone else&rsquo;s.</p>
           <form className="prompt" onSubmit={go}>
             <label htmlFor="prompt">Where to, and what kind of trip?</label>
@@ -44,12 +47,13 @@ export default function Landing() {
           </form>
         </div>
         <figure className="hero-art">
-          <Plate slug="hampi" name="Hampi" tone="#C9893A" ratio="4 / 5" className="hero-plate">
+          <Plate slug="hampi" name="Hampi" tone="#C9893A" ratio="4 / 5" photo={false} className="hero-plate">
             <RouteDraw className="hero-route" />
           </Plate>
-          <figcaption>Sample plan: three days around the ruins, drawn the way SpotRoute draws every trip.</figcaption>
+          <figcaption>Illustration of how SpotRoute draws a route, stop by stop. Not a real itinerary.</figcaption>
         </figure>
       </section>
+      </div>
 
       <section className="band" aria-labelledby="places">
         <div className="band-head">
