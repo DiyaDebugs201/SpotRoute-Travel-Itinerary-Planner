@@ -30,7 +30,8 @@ export default function MapPanel({ activities, activeDay = 0, selected = -1, onP
   const [geoErr, setGeoErr] = useState('');
   const [locating, setLocating] = useState(false);
   const [meRoute, setMeRoute] = useState(null);
-  const seq = useRef(0);
+  const seq = useRef(0); // day routes
+  const meSeq = useRef(0); // route from the traveller's position (its own counter: one request must not cancel the other)
 
   useEffect(() => { api('/map/status').then(setStatus).catch(() => {}); }, []);
 
@@ -88,21 +89,24 @@ export default function MapPanel({ activities, activeDay = 0, selected = -1, onP
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     );
   };
-  const target = selected >= 0 ? activities[selected] : null;
+  // With nothing selected, "from my location" measures to the FIRST stop that has a map position.
+  const picked = selected >= 0 ? activities[selected] : null;
+  const target = picked || activities.find((a) => a.lat != null && a.lng != null) || null;
+  const targetIsFirst = !picked && Boolean(target);
   const targetOk = target && target.lat != null && target.lng != null;
   useEffect(() => {
     setMeRoute(null);
     if (!me || !targetOk) return undefined;
-    const my = ++seq.current;
+    const my = ++meSeq.current;
     const a = { lat: me.lat, lng: me.lng }, b = { lat: target.lat, lng: target.lng };
     const est = (why) => { const l = estLeg(a, b, mode); setMeRoute({ kind: 'estimate', why, geometry: [[a.lat, a.lng], [b.lat, b.lng]], totalDistanceM: l.distanceM, totalDurationS: l.durationS }); };
     if (!user) { est('Sign in to get a real route.'); return undefined; }
     api('/route', { method: 'POST', body: { mode, points: [a, b], fromCurrentLocation: true } })
-      .then((r) => { if (my === seq.current || true) setMeRoute({ ...r, kind: 'route' }); })
-      .catch((e) => est(e.message));
+      .then((r) => { if (my === meSeq.current) setMeRoute({ ...r, kind: 'route' }); }) // ignore an answer for a stop or mode that is no longer chosen
+      .catch((e) => { if (my === meSeq.current) est(e.message); });
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me, selected, mode, targetOk, user]);
+  }, [me, mode, user, target?.lat, target?.lng]);
 
   const shownDays = Object.entries(routes).filter(([d]) => !activeDay || Number(d) === activeDay);
   const anyEstimate = Object.values(routes).some((r) => r.kind === 'estimate');
@@ -120,13 +124,14 @@ export default function MapPanel({ activities, activeDay = 0, selected = -1, onP
       <MapView activities={activities} activeDay={activeDay} selected={selected} onPick={onPick} height={height} routes={routes} me={me} meRoute={meRoute} fitKey={fitKey} />
       {geoErr && <p className="form-error" role="alert">{geoErr}</p>}
       {me && <p className="muted small">Your position is used on this device only to measure the distance. It is not saved.</p>}
-      {me && !targetOk && <p className="muted small">Select a stop with a location to see the way from here.</p>}
+      {me && !targetOk && <p className="muted small">Add a stop with a map location to see the way from here.</p>}
       {me && targetOk && meRoute && (
         <p className="route-me" role="status">
-          <strong>From you to {target.activity}:</strong> {km(meRoute.totalDistanceM)}, about {dur(meRoute.totalDurationS)} {mode === 'walking' ? 'on foot' : mode === 'driving' ? 'by car' : 'by bike'}
+          <strong>From you to {targetIsFirst ? 'the first stop, ' : ''}{target.activity}:</strong> {km(meRoute.totalDistanceM)}, about {dur(meRoute.totalDurationS)} {mode === 'walking' ? 'on foot' : mode === 'driving' ? 'by car' : 'by bike'}
           {meRoute.kind === 'estimate' && <span className="est"> · estimate (straight line, not a real route){meRoute.why ? `: ${meRoute.why}` : ''}</span>}
         </p>
       )}
+      {(meRoute || shownDays.length > 0) && <p className="muted small">Distances follow roads or paths from OpenStreetMap routing. Times assume typical {mode === 'walking' ? 'walking' : mode === 'cycling' ? 'cycling' : 'driving'} speeds and are not live traffic estimates.</p>}
       {missing > 0 && <p className="muted small"><AlertTriangle size={13} aria-hidden="true" /> {missing} {missing === 1 ? 'stop has' : 'stops have'} no map location and {missing === 1 ? 'is' : 'are'} left off the map. Add a place to the stop to pin it.</p>}
       {showLegs && shownDays.length > 0 && (
         <div className="legs">

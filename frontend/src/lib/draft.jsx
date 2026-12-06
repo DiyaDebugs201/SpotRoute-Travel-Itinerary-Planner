@@ -2,7 +2,7 @@
 // It lives in sessionStorage so a refresh does not lose a freshly generated plan.
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-const KEY = 'spotroute.draft';
+const KEY = 'roamio.draft';
 const DraftContext = createContext(null);
 
 const read = () => {
@@ -72,11 +72,17 @@ export const blankItinerary = (over = {}) => ({ title: '', description: '', dest
 export const applyChanges = (it, changes) => {
   // Removals and updates refer to indexes in the list as the assistant saw it, so apply them first.
   let next = { ...it, activities: [...it.activities] };
+  const touched = new Set(); // only these days are re-ordered by clock time; every other day is left exactly as it was
   const removals = changes.filter((c) => c.op === 'remove').map((c) => c.index);
-  changes.filter((c) => c.op === 'update').forEach((c) => { next.activities[c.index] = { ...next.activities[c.index], ...c.activity, id: next.activities[c.index]?.id || newId() }; });
+  changes.filter((c) => c.op === 'update').forEach((c) => {
+    touched.add(next.activities[c.index]?.day); touched.add(c.activity.day);
+    next.activities[c.index] = { ...next.activities[c.index], ...c.activity, id: next.activities[c.index]?.id || newId() };
+  });
   next.activities = next.activities.filter((_, i) => !removals.includes(i));
-  changes.filter((c) => c.op === 'add').forEach((c) => { next.activities.push({ ...blankActivity(c.activity.day), ...c.activity }); });
+  changes.filter((c) => c.op === 'add').forEach((c) => { touched.add(c.activity.day); next.activities.push({ ...blankActivity(c.activity.day), ...c.activity }); });
   next.activities = stableByDay(next.activities);
+  // A stop added at 13:00 belongs between the 10:00 and 18:00 stops, not after them: the timeline follows the clock.
+  touched.forEach((d) => { if (d) next = sortByTimeInDay(next, d); });
   next.estimatedBudget = totalCost(next);
   next.aiAssisted = true;
   return next;

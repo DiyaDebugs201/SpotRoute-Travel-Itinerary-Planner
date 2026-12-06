@@ -86,7 +86,7 @@ test('private/public access and sharing permissions', async () => {
   assert.equal((await call(`/itineraries/${id}/share`, { method: 'PATCH', token: ta, body: { shared: true } })).body.shared, true);
   const guest = await call(`/itineraries/${id}`);
   assert.equal(guest.status, 200); assert.equal(guest.body.title, 'Asha Hampi v2');
-  assert.equal(guest.body.preview, true); assert.ok(guest.body.activities.length <= 2, 'guests get at most two stops');
+  assert.equal(guest.body.preview, true); assert.ok(guest.body.activities.length <= 1, 'guests get at most one stop');
   assert.equal(guest.body.likes, undefined); assert.equal(guest.body.favouritedBy, undefined);
   assert.ok((await call('/itineraries')).body.some((i) => i.id === id));
   assert.ok((await call('/itineraries?q=hampi')).body.some((i) => i.id === id));

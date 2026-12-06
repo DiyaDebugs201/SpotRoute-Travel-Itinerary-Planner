@@ -24,6 +24,8 @@ router.patch('/auth/me', auth, authC.updateMe);
 router.get('/destinations', placeC.listCurated);
 router.get('/destinations/:slug', placeC.oneCurated);
 router.get('/places/search', limit(Number(process.env.GEO_RATE_LIMIT) || 30, 'You are searching fast. Wait a moment and try again.'), placeC.search);
+// Signed-in only: it reaches outside services for a position the traveller pinned. Must come before /places/:id.
+router.get('/places/at', auth, limit(30, 'Too many requests. Wait a moment.'), placeC.stopDetails);
 router.get('/places/:id', limit(60, 'Too many requests. Wait a moment.'), placeC.detail);
 router.get('/places/:id/attractions', limit(30, 'Too many requests. Wait a moment.'), placeC.attractions);
 

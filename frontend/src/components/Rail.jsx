@@ -1,19 +1,26 @@
-// Navigation drawn as a route: one line, one node per section, the current page is the filled node.
-// At 900px and above it is a labelled left rail. Below that it becomes a bottom bar with the same line.
+// Site header. One <nav> that is a top bar from 900px up and a bottom tab bar below that.
+// The brand and the account chip live in the header; the same links serve both layouts.
 import { NavLink, Link } from 'react-router-dom';
 import { Route, Sparkles, MessagesSquare, Compass, Users, LayoutDashboard, LogIn } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { initials } from '../lib/util.js';
 
+// The mark: a map pin that holds a route. The route's end is the only vermilion on the page.
+export function Mark({ size = 30 }) {
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className="mark">
+      <path d="M16 2.5c-5.8 0-10 4.4-10 10 0 6.9 10 17 10 17s10-10.1 10-17c0-5.6-4.2-10-10-10Z" fill="currentColor" />
+      <path d="M12 16.2c0-4.700 8-1.700 8-6.700" fill="none" stroke="var(--paper)" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="12" cy="16.2" r="1.900" fill="var(--paper)" />
+      <circle cx="20" cy="9.500" r="2.100" fill="var(--route)" />
+    </svg>
+  );
+}
+
 export function Wordmark() {
   return (
     <Link to="/" className="wordmark" aria-label="SpotRoute home">
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-        <rect width="32" height="32" rx="4" fill="currentColor" />
-        <path d="M6 23 C11 14 15 22 20 15 S25 10 27 9" fill="none" stroke="var(--salt)" strokeWidth="2.4" strokeLinecap="round" />
-        <circle cx="6" cy="23" r="3" fill="var(--salt)" />
-        <circle cx="27" cy="9" r="3.4" fill="var(--flag)" />
-      </svg>
+      <Mark />
       <span>SpotRoute</span>
     </Link>
   );
@@ -29,29 +36,31 @@ export default function Rail() {
     user ? { to: '/dashboard', label: 'Your trips', short: 'You', icon: LayoutDashboard } : { to: '/login', label: 'Log in', short: 'Log in', icon: LogIn },
   ];
   return (
-    <>
-      <header className="topstrip"><Wordmark /></header>
-      <nav className="rail" aria-label="Main">
-        <div className="rail-brand"><Wordmark /></div>
-        <ul className="rail-list">
-          {items.map(({ to, label, short, icon: Icon }) => (
-            <li key={to}>
-              <NavLink to={to} className={({ isActive }) => `rail-link ${isActive ? 'is-current' : ''}`}>
-                <span className="rail-node" aria-hidden="true" />
-                <Icon size={18} aria-hidden="true" className="rail-icon" />
-                <span className="rail-label">{label}</span>
-                <span className="rail-short">{short}</span>
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-        {user && (
+    <header className="site-head">
+      <div className="site-head-in">
+        <Wordmark />
+        <nav className="rail" aria-label="Main">
+          <ul className="rail-list">
+            {items.map(({ to, label, short, icon: Icon }) => (
+              <li key={to}>
+                <NavLink to={to} className={({ isActive }) => `rail-link ${isActive ? 'is-current' : ''}`}>
+                  <Icon size={20} aria-hidden="true" className="rail-icon" />
+                  <span className="rail-label">{label}</span>
+                  <span className="rail-short">{short}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {user ? (
           <div className="rail-account">
             <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
             <div className="rail-who"><strong>{user.name}</strong><button type="button" className="link-quiet" onClick={logout}>Log out</button></div>
           </div>
+        ) : (
+          <Link to="/signup" className="btn btn-sm head-cta">Sign up</Link>
         )}
-      </nav>
-    </>
+      </div>
+    </header>
   );
 }

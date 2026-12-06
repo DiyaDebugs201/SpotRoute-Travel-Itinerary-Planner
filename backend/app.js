@@ -23,7 +23,7 @@ app.use('/api', (_req, res) => res.status(404).json({ message: 'Not found.' }));
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
   const status = err.status || (err.type === 'entity.too.large' ? 413 : 500);
-  if (status >= 500) console.error(err);
+  if (status >= 500) { if (err.code && String(err.code).startsWith('provider_')) console.warn(`[provider] ${err.code}: ${err.message}`); else console.error(err); }
   // Errors we raise on purpose carry a status and a user-safe message; anything else stays generic.
   res.status(status).json({ message: err.status || status < 500 ? err.message : 'Something went wrong on our side.', ...(err.code ? { code: err.code } : {}) });
 });

@@ -21,7 +21,7 @@ test('Cloudinary path sends a correctly signed upload (stubbed network, not a li
     assert.equal(await saveImage(PNG, 'png', 'http://x'), 'https://res.cloudinary.com/democloud/image/upload/x.png');
     assert.equal(seen.url, 'https://api.cloudinary.com/v1_1/democloud/image/upload');
     const ts = seen.form.get('timestamp');
-    const expected = crypto.createHash('sha1').update(`folder=spotroute&timestamp=${ts}SECRET456`).digest('hex');
+    const expected = crypto.createHash('sha1').update(`folder=roamio&timestamp=${ts}SECRET456`).digest('hex');
     assert.equal(seen.form.get('signature'), expected);
     assert.equal(seen.form.get('api_key'), 'KEY123');
     // A rejection from Cloudinary becomes a clean 502, not a crash.

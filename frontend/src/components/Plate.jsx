@@ -1,6 +1,5 @@
 // A "plate" is a destination image. If the slug is listed in lib/photos.js (and the file exists in public/destinations/) the photo is shown;
-// otherwise a landscape drawn from the destination's tone stands in for it (flat layered ridges,
-// no gradients). Drop real photographs into frontend/public/destinations/ to replace them.
+// otherwise a topographic sheet (contour lines) drawn from the destination's tone stands in for it. Drop real photographs into frontend/public/destinations/ to replace them.
 import { useMemo, useState } from 'react';
 import { PHOTOS } from '../lib/photos.js';
 
@@ -19,32 +18,39 @@ const rng = (seed) => {
   };
 };
 
-const ridge = (r, base, amp, steps = 8) => {
-  const pts = Array.from({ length: steps + 1 }, (_, i) => [(i / steps) * 400, base + (r() - 0.5) * amp * 2]);
-  let d = `M0 300 L${pts[0][0]} ${pts[0][1].toFixed(1)}`;
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1];
-    const [x1, y1] = pts[i];
-    const mx = (x0 + x1) / 2;
-    d += ` Q${x0 + (x1 - x0) * 0.25} ${y0.toFixed(1)} ${mx} ${((y0 + y1) / 2).toFixed(1)} T${x1} ${y1.toFixed(1)}`;
+// A closed contour ring around (cx, cy): the radius wobbles with a few seeded sine waves, so every place gets its own terrain.
+const ring = (cx, cy, rad, waves) => {
+  const N = 90;
+  let d = '';
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const w = waves.reduce((acc, [k, amp, ph]) => acc + amp * Math.sin(k * a + ph), 0);
+    const rr = rad * (1 + w);
+    d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * rr * 1.35).toFixed(1)} ${(cy + Math.sin(a) * rr).toFixed(1)}`;
   }
-  return `${d} L400 300 Z`;
+  return `${d}Z`;
 };
 
 export default function Plate({ slug = '', name = '', tone = '#2F8F9D', ratio = '4 / 3', className = '', children, photo = true, src = '', credit = null }) {
   const [loaded, setLoaded] = useState(false);
+  // Topographic stand-in used when there is no photograph: contour lines drawn from the place's tone.
   const art = useMemo(() => {
     const r = rng(slug || name || 'spotroute');
-    const layers = [0.12, 0.3, 0.5, 0.72].map((t, i) => ({ d: ridge(r, 150 + i * 42, 20 + (3 - i) * 7 + r() * 10), fill: mix(tone, '#14363B', t) }));
-    return { sky: mix(tone, '#F6F8F4', 0.82), sun: mix(tone, '#F6F8F4', 0.45), sx: 70 + r() * 260, sy: 62 + r() * 46, sr: 22 + r() * 26, layers };
+    const hills = [[60 + r() * 200, 80 + r() * 140], [120 + r() * 200, 80 + r() * 140]];
+    const waves = hills.map(() => [[2, 0.05 + r() * 0.05, r() * 6.28], [3, 0.04 + r() * 0.05, r() * 6.28], [5, 0.02 + r() * 0.03, r() * 6.28]]);
+    const rings = [];
+    hills.forEach(([cx, cy], h) => { for (let k = 1; k <= 8; k++) rings.push({ d: ring(cx, cy, 16 + k * 21 + h * 6, waves[h]), major: k % 4 === 0 }); });
+    return { from: mix(tone, '#FFFFFF', 0.45), to: mix(tone, '#17212B', 0.16), line: '#FFFFFF', deep: mix(tone, '#17212B', 0.4), rings, gid: `pg-${(slug || name || 'x').replace(/[^a-z0-9]/gi, '')}` };
   }, [slug, name, tone]);
 
   return (
     <div className={`plate ${className}`} style={{ aspectRatio: ratio }}>
       <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="400" height="300" fill={art.sky} />
-        <circle cx={art.sx} cy={art.sy} r={art.sr} fill={art.sun} />
-        {art.layers.map((l, i) => <path key={i} d={l.d} fill={l.fill} />)}
+        <defs><linearGradient id={art.gid} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={art.from} /><stop offset="1" stopColor={art.to} /></linearGradient></defs>
+        <rect width="400" height="300" fill={`url(#${art.gid})`} />
+        <g className="plate-lines" fill="none" strokeLinejoin="round">
+          {art.rings.map((rg, i) => <path key={i} d={rg.d} stroke={rg.major ? art.deep : art.line} strokeWidth={rg.major ? 1.6 : 0.9} opacity={rg.major ? 0.45 : 0.5} />)}
+        </g>
       </svg>
       {photo && (src || PHOTOS.has(slug)) && (
         <img

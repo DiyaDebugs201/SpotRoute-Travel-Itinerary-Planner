@@ -35,6 +35,25 @@ const fromGeoapify = (r) => ({
   kind: KIND[r.result_type] || r.result_type || 'Place', source: 'Geoapify', importance: Number(r.rank?.importance) || 0,
 });
 
+// How closely a result's name matches what the traveller typed. Geocoders return their best FUZZY guess, which can be a different
+// place with a similar name (typing "Sakleshpur" can return "Sukleshwar"). We never hide such a result, but we label it.
+const plain = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const editDistance = (a, b) => {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) { const tmp = row[j]; row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = tmp; }
+  }
+  return row[b.length];
+};
+export const nameScore = (query, name) => {
+  const q = plain(String(query).split(',')[0]), n = plain(name);
+  if (!q || !n) return 0;
+  if (q === n) return 1;
+  return Math.max(0, 1 - editDistance(q, n) / Math.max(q.length, n.length));
+};
+export const matchKind = (score) => (score >= 0.999 ? 'exact' : score >= 0.8 ? 'close' : 'different');
+
 export async function searchPlaces(query, { limit = 8 } = {}) {
   const q = String(query || '').trim().slice(0, 100);
   if (q.length < 2) return [];
@@ -51,7 +70,10 @@ export async function searchPlaces(query, { limit = 8 } = {}) {
     const url = `${base}/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=${limit}&accept-language=en`;
     list = (await throttle(() => fetchJson(url, { label: 'The place search service' }))).map(fromNominatim);
   }
-  list = list.filter((p) => p.name && Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  list = list.filter((p) => p.name && Number.isFinite(p.lat) && Number.isFinite(p.lng)).map((p) => ({ ...p, match: matchKind(nameScore(q, p.name)) }));
+  // Better name matches first; within the same level the provider's own ranking is kept (Array.sort is stable).
+  const rank = { exact: 0, close: 1, different: 2 };
+  list.sort((a, b) => rank[a.match] - rank[b.match]);
   return cache.set(key, list);
 }
 

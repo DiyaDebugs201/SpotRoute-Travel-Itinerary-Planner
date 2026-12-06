@@ -7,7 +7,8 @@
 // The result is stored (models/Place.js), so each destination is looked up once, not on every page view.
 import { makeThrottle, fetchJson as rawFetch, haversineKm } from './http.js';
 
-// One request at a time, a gap between them, and a single polite retry if Wikimedia says "slow down".
+// Wikimedia asks API clients to go easy and to identify themselves (PROVIDER_CONTACT goes into the User-Agent).
+// So: one request at a time, a gap between them, and a single polite retry if they say "slow down".
 const throttle = makeThrottle(Number(process.env.WIKI_GAP_MS ?? 800));
 const fetchJson = (url, opts) => throttle(async () => {
   try { return await rawFetch(url, opts); } catch (e) {
@@ -24,16 +25,22 @@ const strip = (html) => String(html || '').replace(/<[^>]*>/g, '').replace(/&amp
 
 const q = (params) => `${api()}?${new URLSearchParams({ format: 'json', formatversion: '2', origin: '*', ...params })}`;
 
+// A Wikipedia title counts as "the same place" only when it is the same name once accents, case and a trailing
+// "(disambiguation text)" are ignored. Looser matching ("Goa" inside "Goa Velha", or a similar-looking name) can attach
+// another place's description and photo, which is worse than showing none.
+const titleBase = (t) => norm(String(t || '').replace(/\s*\([^)]*\)\s*$/, ''));
+// Wikipedia often titles a town "Name, State" (for example "Gokarna, Karnataka"), so the part before the first comma counts as the name too.
+export const sameName = (title, name) => { const b = norm(name); const full = titleBase(title); const head = norm(String(title || '').replace(/\s*\([^)]*\)\s*$/, '').split(',')[0]); return Boolean(b) && (full === b || head === b); };
+
 async function findTitle(place) {
-  const name = norm(place.name);
   const geo = await fetchJson(q({ action: 'query', list: 'geosearch', gscoord: `${place.lat}|${place.lng}`, gsradius: '10000', gslimit: '20' }), { label: 'Wikipedia' });
   const near = geo.query?.geosearch || [];
-  const hit = near.find((g) => norm(g.title) === name) || near.find((g) => norm(g.title).includes(name) || name.includes(norm(g.title)));
+  const hit = near.find((g) => sameName(g.title, place.name));
   if (hit) return hit.title;
   const direct = await fetchJson(q({ action: 'query', titles: place.name, prop: 'coordinates', redirects: '1' }), { label: 'Wikipedia' });
   const page = direct.query?.pages?.[0];
   const c = page?.coordinates?.[0];
-  if (page && !page.missing && c && haversineKm(place, { lat: c.lat, lng: c.lon }) <= 30) return page.title;
+  if (page && !page.missing && c && sameName(page.title, place.name) && haversineKm(place, { lat: c.lat, lng: c.lon }) <= 30) return page.title;
   return null;
 }
 
@@ -43,7 +50,7 @@ export async function describePlace(place) {
   const d = await fetchJson(q({ action: 'query', titles: title, redirects: '1', prop: 'pageimages|extracts|description|info', piprop: 'thumbnail|name', pithumbsize: '1280', exintro: '1', explaintext: '1', exchars: '700', inprop: 'url' }), { label: 'Wikipedia' });
   const page = d.query?.pages?.[0];
   if (!page || page.missing) return null;
-  const info = { title: page.title, description: page.description || '', extract: page.extract || '', pageUrl: page.fullurl || '', source: 'Wikipedia', license: 'CC BY-SA 4.0', photo: null };
+  const info = { title: page.title, description: page.description || '', extract: page.extract || '', pageUrl: page.fullurl || '', source: 'Wikipedia', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', historyUrl: `https://en.wikipedia.org/w/index.php?title=${encodeURIComponent(page.title.replace(/ /g, '_'))}&action=history`, excerpted: true, photo: null };
   if (page.thumbnail?.source && page.pageimage) {
     const file = `File:${page.pageimage}`;
     let meta = {};

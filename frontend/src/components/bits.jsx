@@ -13,7 +13,7 @@ const Star1 = ({ fill, size }) => (
     <span className="star-fill" style={{ width: `${fill * 100}%` }}><Star size={size} fill="currentColor" /></span>
   </span>
 );
-export function Rating({ value = 0, count, onChange, size = 16 }) {
+export function Rating({ value = 0, count, onChange, size = 16, stars = false }) {
   if (onChange) {
     const pick = (n, e) => { const r = e.currentTarget.getBoundingClientRect(); onChange(e.clientX - r.left < r.width / 2 ? n - 0.5 : n); };
     return (
@@ -25,6 +25,15 @@ export function Rating({ value = 0, count, onChange, size = 16 }) {
         ))}
         <output className="rating-val">{value ? `${value} / 5` : 'Choose'}</output>
       </div>
+    );
+  }
+  if (stars && count) {
+    // Five stars, each filled by exactly its share of the rating: 3.5 is three full stars and one star filled to exactly half.
+    return (
+      <span className="rating rating-stars" role="img" aria-label={`${Number(value).toFixed(1)} out of 5 stars${count > 1 ? ` from ${count} reviews` : ''}`}>
+        {[1, 2, 3, 4, 5].map((n) => <Star1 key={n} size={size} fill={Math.max(0, Math.min(1, value - (n - 1)))} />)}
+        <strong aria-hidden="true">{Number(value).toFixed(1)}</strong>
+      </span>
     );
   }
   return (
@@ -60,7 +69,7 @@ export function BudgetBars({ byCategory, currency = 'INR' }) {
   return (
     <div className="budget">
       <div className="budget-bar" role="img" aria-label={`Budget split: ${rows.map(([k, v]) => `${CATEGORIES[k]?.label || k} ${Math.round((v / total) * 100)}%`).join(', ')}`}>
-        {rows.map(([k, v]) => <span key={k} style={{ flex: v, background: CATEGORIES[k]?.color || '#4F6663' }} />)}
+        {rows.map(([k, v]) => <span key={k} style={{ flex: v, background: CATEGORIES[k]?.color || '#5B6470' }} />)}
       </div>
       <dl className="budget-list">
         {rows.map(([k, v]) => (
@@ -95,7 +104,7 @@ export function Empty({ title, children, action, page = false }) {
   const H = page ? 'h1' : 'h3';
   return (
     <div className="empty">
-      <svg viewBox="0 0 120 40" width="120" height="40" aria-hidden="true"><path d="M4 30 C30 6 50 36 76 16 S104 8 116 10" fill="none" stroke="var(--contour)" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" /><circle cx="116" cy="10" r="4" fill="var(--contour)" /></svg>
+      <svg viewBox="0 0 120 40" width="120" height="40" aria-hidden="true"><path d="M4 30 C30 6 50 36 76 16 S104 8 116 10" fill="none" stroke="var(--line)" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" /><circle cx="116" cy="10" r="4" fill="var(--line)" /></svg>
       <H>{title}</H>
       {children && <p className="muted">{children}</p>}
       {action}

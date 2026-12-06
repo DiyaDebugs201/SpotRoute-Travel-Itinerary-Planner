@@ -50,12 +50,14 @@ async function api(request, method, p, token, body) {
   // ---- 1. Guest preview ----
   const guestResp = await api(request, 'GET', `/itineraries/${tid}`);
   const gtxt = JSON.stringify(guestResp.body);
-  ok('API guest preview: only 2 stops, no coordinates/cost/notes', guestResp.body.activities?.length === 2 && !/secret-note|hidden-third|"lat"|"cost"/.test(gtxt), `stops=${guestResp.body.activities?.length}`);
+  ok('API guest preview: only 1 stop with name/time/category, no coordinates/cost/notes/budget', guestResp.body.activities?.length === 1 && !('estimatedBudget' in guestResp.body) && Object.keys(guestResp.body.activities[0]).every((k) => ['day','time','endTime','activity','category'].includes(k)) && !/secret-note|hidden-third|"lat"|"cost"/.test(gtxt), `stops=${guestResp.body.activities?.length}`);
   await page.goto(`${BASE}/itineraries/${tid}`);
   await page.waitForSelector('h1');
   const gbody = await page.locator('body').innerText();
   ok('UI guest: sign-in prompt shown with required copy', /There’s more to this journey/.test(gbody) && /Sign in to explore the complete itinerary/.test(gbody));
-  ok('UI guest: hidden stops absent from the page', !/hidden-third-stop|Kodavoor Fort/.test(gbody));
+  ok('UI guest: hidden stops absent from the page', !/hidden-third-stop|Kodavoor Fort|Malpe Beach/.test(gbody));
+  ok('UI guest: no "Nothing planned" message for locked days', !/Nothing planned/.test(gbody));
+  ok('UI brand: SpotRoute shown, old name absent', /SpotRoute/.test(await page.title() + gbody) && !/Roamio/.test(gbody));
   ok('UI guest: shows first stops, creator, rating area', /Sri Krishna Temple/.test(gbody) && /Asha Rao/.test(gbody));
   ok('UI guest: no manual-plan AI label', !/AI-assisted/.test(gbody));
   await shot('guest-preview');
@@ -85,6 +87,8 @@ async function api(request, method, p, token, body) {
   await page.waitForSelector('.review-list li');
   const rtxt = await page.locator('.review-list').innerText();
   ok('review posted with 3.5 rating shown', /3\.5/.test(rtxt));
+  const fill = await page.evaluate(() => { const el = document.querySelector('.review-list [aria-label$="out of 5 stars"], .review-list [aria-label*="out of 5 stars"]'); if (!el) return null; const fr = [...el.querySelectorAll('.star')].map((st) => { const f = st.querySelector('.star-fill'); return f ? f.getBoundingClientRect().width / st.getBoundingClientRect().width : 0; }); return { label: el.getAttribute('aria-label'), fr }; });
+  ok('stars: 3.5 renders three full stars, one half star, one empty', !!fill && fill.fr.length === 5 && fill.fr.map((x) => Math.round(x * 100) / 100).join() === '1,1,1,0.5,0', JSON.stringify(fill));
   // toast visible and not covering the bottom nav on mobile
   const toast = page.locator('.toast').first();
   if (await toast.count()) {
@@ -110,6 +114,12 @@ async function api(request, method, p, token, body) {
   // ---- 4. Map: markers, route tag, legs; ----
   await page.waitForSelector('.pin');
   ok('map: numbered markers drawn', (await page.locator('.pin').count()) >= 3);
+  const pinBad = await page.evaluate(() => [...document.querySelectorAll('.pin')].filter((p) => {
+    const r = p.getBoundingClientRect(); const n = p.querySelector('span, b, i') || p;
+    const t = document.createRange(); t.selectNodeContents(n); const q = t.getBoundingClientRect();
+    return !(q.width > 0 && q.left >= r.left - 1 && q.right <= r.right + 1 && q.top >= r.top - 1 && q.bottom <= r.bottom + 1);
+  }).length);
+  ok('map: marker numbers sit inside their circles', pinBad === 0, `${pinBad} misaligned`);
   await page.waitForSelector('.legs .tag', { timeout: 15000 });
   const legs = await page.locator('.legs').first().innerText();
   ok('map: real route labelled with per-leg distance and time', /walking route/.test(legs) && /km|m,/.test(legs), legs.slice(0, 90).replace(/\n/g, ' | '));
@@ -120,6 +130,11 @@ async function api(request, method, p, token, body) {
 
   // marker <-> activity sync
   await page.locator('.tl-name', { hasText: 'Malpe Beach' }).click();
+  await page.waitForSelector('.pd, [role=dialog]', { timeout: 10000 });
+  ok('details: clicking a stop name opens the place drawer', (await page.locator('[role=dialog]').count()) >= 1);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('[role=dialog]'), null, { timeout: 5000 });
+  ok('details: drawer closes with Escape', true);
   ok('sync: selecting a stop highlights its marker', (await page.locator('.pin.is-selected').count()) === 1);
   await page.locator('.pin').nth(0).click();
   ok('sync: clicking a marker selects the stop row', (await page.locator('.tl-row.is-selected').count()) === 1);
@@ -131,6 +146,7 @@ async function api(request, method, p, token, body) {
   await ctx.grantPermissions(['geolocation']);
   await page.getByRole('button', { name: /Use my location/ }).click();
   await page.locator('.tl-name', { hasText: 'Malpe Beach' }).click();
+  await page.keyboard.press('Escape');
   await page.waitForSelector('.route-me', { timeout: 15000 });
   ok('geolocation: route from me to selected stop with distance and ETA', /From you to Malpe Beach/.test(await page.locator('.route-me').innerText()), (await page.locator('.route-me').innerText()).slice(0, 100));
   ok('geolocation: current-location marker drawn', (await page.locator('.pin-me').count()) === 1);
@@ -149,14 +165,14 @@ async function api(request, method, p, token, body) {
 
   // ---- 7. Private access check ----
   const priv = await api(request, 'POST', '/itineraries', tokA, { title: 'Private trip', destination: 'Udupi', days: 1, shared: false, activities: [] });
-  const asB = await page.evaluate(async (id) => (await fetch(`/api/itineraries/${id}`, { headers: { Authorization: `Bearer ${localStorage.getItem('spotroute.token')}` } })).status, priv.body.id);
+  const asB = await page.evaluate(async (id) => (await fetch(`/api/itineraries/${id}`, { headers: { Authorization: `Bearer ${localStorage.getItem('roamio.token')}` } })).status, priv.body.id);
   const asGuest = (await api(request, 'GET', `/itineraries/${priv.body.id}`)).status;
   ok('private itinerary inaccessible to other users and guests', asB === 404 && asGuest === 404, `other=${asB} guest=${asGuest}`);
 
   // ---- 8. Assistant gating (log out first) ----
-  await page.evaluate(() => localStorage.removeItem('spotroute.token'));
+  await page.evaluate(() => localStorage.removeItem('roamio.token'));
   await page.goto(`${BASE}/assistant`);
-  ok('assistant: signed-out visitors see a sign-in prompt', await page.getByText('Sign in to use the assistant').isVisible());
+  ok('assistant: signed-out visitors see a sign-in prompt', await page.getByText('Sign in to use SpotRoute AI').isVisible());
   const a401 = (await api(request, 'POST', '/ai/assistant', null, { message: 'x', itinerary: { activities: [] } })).status;
   ok('assistant API: 401 without a token', a401 === 401);
 
@@ -201,7 +217,7 @@ async function api(request, method, p, token, body) {
   await page.waitForURL(/\/itineraries\/[a-f0-9]+/);
   ok('manual: saved and opened', true);
   const mid = page.url().split('/').pop();
-  const saved = await api(request, 'GET', `/itineraries/${mid}`, (await page.evaluate(() => localStorage.getItem('spotroute.token'))));
+  const saved = await api(request, 'GET', `/itineraries/${mid}`, (await page.evaluate(() => localStorage.getItem('roamio.token'))));
   ok('manual: creationMethod manual, not AI-assisted', saved.body.creationMethod === 'manual' && saved.body.aiAssisted === false, JSON.stringify([saved.body.creationMethod, saved.body.aiAssisted]));
 
   // ---- 10. Gallery ----
@@ -236,7 +252,7 @@ async function api(request, method, p, token, body) {
   await page.getByRole('radio', { name: 'Completed' }).click();
   await page.waitForSelector('.completion');
   ok('lifecycle: completing shows the wrap-up prompts', /Record what you actually spent/.test(await page.locator('.completion').innerText()));
-  const own = await api(request, 'GET', `/itineraries/${mid}`, await page.evaluate(() => localStorage.getItem('spotroute.token')));
+  const own = await api(request, 'GET', `/itineraries/${mid}`, await page.evaluate(() => localStorage.getItem('roamio.token')));
   ok('lifecycle: status persisted by the server as completed', own.body.status === 'completed' && Boolean(own.body.completedAt), own.body.status);
 
   // ---- 12. Dashboard shows completed ----
@@ -277,7 +293,7 @@ async function api(request, method, p, token, body) {
   await page.getByRole('button', { name: /^Save trip$/ }).click();
   await page.waitForURL(/\/itineraries\/[a-f0-9]+/);
   const aid = page.url().split('/').pop();
-  const tokA2 = await page.evaluate(() => localStorage.getItem('spotroute.token'));
+  const tokA2 = await page.evaluate(() => localStorage.getItem('roamio.token'));
   // manual edit of the AI plan: label must stay
   await page.getByRole('button', { name: /^Edit$/ }).click();
   await page.waitForURL(/\/plan\/edit/);
@@ -291,6 +307,11 @@ async function api(request, method, p, token, body) {
   await page.goto(`${BASE}/itineraries/${aid}`);
   await page.getByRole('button', { name: /^Assistant$/ }).click();
   await page.waitForURL(/\/assistant/);
+  await page.waitForSelector('.powered:not(:empty)', { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => (document.querySelector('.powered')?.innerText || '').trim().length > 0, null, { timeout: 10000 }).catch(() => {});
+  const atxt = await page.locator('body').innerText();
+  ok('assistant: SpotRoute AI identity + Gemini disclosure', /SpotRoute AI/.test(atxt) && /Your intelligent travel planning assistant/.test(atxt) && /Powered by Google Gemini|offline demo/i.test(atxt));
+  ok('assistant: link back to the itinerary', (await page.locator(`a[href="/itineraries/${aid}"]`).count()) >= 1);
   const beforeAssist = (await api(request, 'GET', `/itineraries/${aid}`, tokA2)).body.activities.length;
   await page.getByRole('button', { name: 'Add a good dinner spot on day 1' }).first().click().catch(async () => { await page.fill('#msg', 'Add a good dinner spot on day 1'); await page.getByRole('button', { name: 'Send' }).click(); });
   await page.getByRole('button', { name: /^Apply/ }).waitFor({ timeout: 30000 });

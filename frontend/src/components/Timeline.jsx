@@ -4,16 +4,17 @@
 import { useState } from 'react';
 import { Pencil, Plus, RefreshCw, Trash2, Check, MapPin, ChevronUp, ChevronDown, GripVertical, Shuffle, AlertOctagon, AlertTriangle, Info, X } from 'lucide-react';
 import PlaceSearch from './PlaceSearch.jsx';
+import PlaceDetails from './PlaceDetails.jsx';
 import { CATEGORIES, money } from '../lib/util.js';
 
-const SEV = { error: [AlertOctagon, 'Conflict'], warning: [AlertTriangle, 'Not enough travel time'], info: [Info, 'Note'] };
+const SEV = { error: [AlertOctagon, 'Schedule conflict'], warning: [AlertTriangle, 'Not enough travel time'], info: [Info, 'Note'] };
 const worst = (list = []) => (list.some((i) => i.severity === 'error') ? 'error' : list.some((i) => i.severity === 'warning') ? 'warning' : list.length ? 'info' : '');
 
 function Issues({ list }) {
   if (!list?.length) return null;
   return (
     <ul className="tl-issues">
-      {list.map((i) => { const [Icon, label] = SEV[i.severity]; return <li key={i.id} className={`issue issue-${i.severity}`}><Icon size={13} aria-hidden="true" /><span><b>{label}.</b> {i.message}</span></li>; })}
+      {list.map((i) => { const [Icon, label] = SEV[i.severity]; return <li key={i.id} className={`issue issue-${i.severity}`}><Icon size={13} aria-hidden="true" /><span><b>{label}:</b> {i.message}</span></li>; })}
     </ul>
   );
 }
@@ -33,6 +34,7 @@ function Edit({ a, currency, onPatch, onDone, onRemove, near }) {
             <select aria-label="Category" className="input input-sm" value={a.category} onChange={(e) => onPatch({ category: e.target.value })}>{Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
           </label>
           <label className="tl-fld tl-cost-in"><span>Cost ({currency})</span><input aria-label="Cost" className="input input-sm" type="number" min="0" max="10000000" step="1" value={a.cost} onChange={(e) => onPatch({ cost: Math.max(0, Math.round(Number(e.target.value) || 0)) })} /></label>
+          <label className="tl-fld"><span>Free?</span><button type="button" className={`btn btn-sm ${Number(a.cost) === 0 ? '' : 'btn-outline'}`} aria-pressed={Number(a.cost) === 0} onClick={() => onPatch({ cost: 0 })}>{Number(a.cost) === 0 ? 'Free' : 'Mark free'}</button></label>
         </div>
         <PlaceSearch compact label="Search for the place" value={q} onText={(v) => { setQ(v); onPatch({ location: v, lat: null, lng: null }); }} onPick={(p) => { const name = p.name; setQ(p.displayName || name); onPatch({ location: p.displayName || name, lat: p.lat ?? null, lng: p.lng ?? null }); }} placeholder="Search for the place to pin it on the map" allowCustom />
         <p className="muted small">{a.lat != null ? <><MapPin size={12} aria-hidden="true" /> Pinned on the map.</> : 'Not pinned yet. Without a pinned place this stop is left off the map and route.'}</p>
@@ -47,7 +49,7 @@ function Edit({ a, currency, onPatch, onDone, onRemove, near }) {
   );
 }
 
-function Row({ a, n, currency, editable, selected, issues, onSelect, onPatch, onRemove, onMove, first, last, onReplace, replacing, drag }) {
+function Row({ a, n, currency, editable, selected, issues, onSelect, onOpen, onPatch, onRemove, onMove, first, last, onReplace, replacing, drag }) {
   const [open, setOpen] = useState(editable && !a.activity);
   const cat = CATEGORIES[a.category] || CATEGORIES.sightseeing;
   if (editable && open) return <Edit a={a} currency={currency} onPatch={onPatch} onDone={() => setOpen(false)} onRemove={onRemove} />;
@@ -58,7 +60,7 @@ function Row({ a, n, currency, editable, selected, issues, onSelect, onPatch, on
       <div className="tl-node" aria-hidden="true" style={{ '--cat': cat.color }}>{n}</div>
       <div className="tl-body">
         <div className="tl-title">
-          <button type="button" className="tl-name" onClick={onSelect} aria-pressed={selected}>{a.activity || 'Untitled stop'}</button>
+          <button type="button" className="tl-name" onClick={onOpen ? () => { if (!selected) onSelect(); onOpen(); } : onSelect} aria-pressed={selected} aria-haspopup={onOpen ? 'dialog' : undefined} title={onOpen ? 'Show place details' : undefined}>{a.activity || 'Untitled stop'}</button>
           {editable && (
             <span className="tl-actions">
               <span className="drag-handle" aria-hidden="true"><GripVertical size={14} /></span>
@@ -79,11 +81,14 @@ function Row({ a, n, currency, editable, selected, issues, onSelect, onPatch, on
   );
 }
 
-export default function Timeline({ itinerary, editable = false, activeDay = 0, onDayChange, selected = -1, onSelect, onPatch, onRemove, onAdd, onMove, onReorder, onRegenDay, onReplace, onRemoveDay, busyDay = 0, busyActivity = '', byIndex = {}, locked = 0, hideCosts = false }) {
+export default function Timeline({ itinerary, editable = false, activeDay = 0, onDayChange, selected = -1, onSelect, onPatch, onRemove, onAdd, onMove, onReorder, onRegenDay, onReplace, onRemoveDay, busyDay = 0, busyActivity = '', byIndex = {}, locked = 0, hideCosts = false, details = true }) {
   const days = Array.from({ length: itinerary.days }, (_, i) => i + 1);
   const [dragId, setDragId] = useState(null);
+  const [detailId, setDetailId] = useState(null); // the stop whose details panel is open (by id, so edits and reordering do not point it at another stop)
   const cur = itinerary.currency;
   const acts = itinerary.activities;
+  const detailIdx = detailId == null ? -1 : acts.findIndex((a, i) => (a.id || i) === detailId);
+  const detailPrev = detailIdx > 0 ? acts.slice(0, detailIdx).reverse().find((a) => a.day === acts[detailIdx].day && a.lat != null && a.lng != null) : null;
   return (
     <div className="timeline">
       {days.map((day) => {
@@ -107,7 +112,7 @@ export default function Timeline({ itinerary, editable = false, activeDay = 0, o
                 {items.map(({ a, index }, k) => (
                   <Row key={a.id || index} a={a} n={k + 1} currency={cur} editable={editable} selected={selected === index} issues={byIndex[index]}
                     first={k === 0} last={k === items.length - 1}
-                    onSelect={() => onSelect?.(selected === index ? -1 : index)} onPatch={(p) => onPatch?.(index, p)} onRemove={() => onRemove?.(index)} onMove={(d) => onMove?.(index, d)}
+                    onSelect={() => onSelect?.(selected === index ? -1 : index)} onOpen={details ? () => setDetailId(a.id || index) : null} onPatch={(p) => onPatch?.(index, p)} onRemove={() => onRemove?.(index)} onMove={(d) => onMove?.(index, d)}
                     onReplace={onReplace ? () => onReplace(index) : null} replacing={busyActivity === a.id}
                     drag={editable && onReorder ? {
                       draggable: true,
@@ -122,6 +127,7 @@ export default function Timeline({ itinerary, editable = false, activeDay = 0, o
           </section>
         );
       })}
+      {detailIdx >= 0 && <PlaceDetails stop={acts[detailIdx]} prev={detailPrev} currency={cur} onClose={() => setDetailId(null)} />}
     </div>
   );
 }

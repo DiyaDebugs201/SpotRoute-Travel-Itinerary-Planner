@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
+import Reveal from './components/Reveal.jsx';
 import Rail from './components/Rail.jsx';
 import { useAuth } from './lib/auth.jsx';
 import Landing from './pages/Landing.jsx';
@@ -48,6 +49,7 @@ export default function App() {
     <div className="app">
       <a className="skip" href="#main">Skip to content</a>
       <Rail />
+      <Reveal />
       <Page>
         <Routes>
           <Route path="/" element={<Landing />} />

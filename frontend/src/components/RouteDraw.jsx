@@ -2,15 +2,15 @@
 // Plain CSS (stroke-dashoffset on a path with pathLength=1), so there is no animation dependency.
 // With reduced motion the finished route is shown immediately.
 const STOPS = [
-  { x: 54, y: 316, label: 'Harbour' },
-  { x: 206, y: 214, label: 'Old market' },
-  { x: 332, y: 244, label: 'Fort' },
-  { x: 470, y: 112, label: 'Viewpoint' },
+  { x: 54, y: 316, label: 'Start' },
+  { x: 206, y: 214, label: 'Stop 2' },
+  { x: 332, y: 244, label: 'Stop 3' },
+  { x: 470, y: 112, label: 'Finish' },
 ];
 
 export default function RouteDraw({ className = '', labels = true }) {
   return (
-    <svg className={`route-draw ${className}`} viewBox="0 0 540 380" role="img" aria-label="A route between four stops">
+    <svg className={`route-draw ${className}`} viewBox="0 0 540 380" role="img" aria-label="An illustration of a route between four stops">
       <g className="rd-contours" fill="none" strokeWidth="1.2">
         <path d="M0 96 C90 120 160 70 260 96 S440 60 540 84" />
         <path d="M0 126 C90 150 160 100 260 126 S440 90 540 114" />

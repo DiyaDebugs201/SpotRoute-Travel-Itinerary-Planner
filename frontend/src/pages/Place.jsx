@@ -1,10 +1,11 @@
 // Destination detail for ANY searched place (not only the featured ones). Facts come from real providers:
 // the geocoder (name, location), Wikipedia (description) and Wikimedia Commons (photo + licence), OpenStreetMap (attractions).
 // Budget ranges and "best time" are shown only for featured destinations where we hold curated data, and are labelled estimates.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, Sparkles, PencilRuler, ExternalLink, Loader2 } from 'lucide-react';
+import { Sparkles, PencilRuler, Loader2, RotateCw, ArrowRight } from 'lucide-react';
 import Plate from '../components/Plate.jsx';
+import SourceCredit from '../components/SourceCredit.jsx';
 import MapView from '../components/MapView.jsx';
 import StaysPanel from '../components/StaysPanel.jsx';
 import { Empty, ItineraryRow } from '../components/bits.jsx';
@@ -17,19 +18,25 @@ export default function Place() {
   const { user } = useAuth();
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
-  const [att, setAtt] = useState(null);
-  const [attErr, setAttErr] = useState('');
+  const [att, setAtt] = useState(null); // null = loading, array = loaded (an empty array really means none were found)
+  const [attErr, setAttErr] = useState(''); // set when the map service failed: that is NOT the same as "no places"
+  const [attStale, setAttStale] = useState(null);
   const [trips, setTrips] = useState(null);
   const [sel, setSel] = useState(-1);
 
   useEffect(() => {
-    setD(null); setErr(''); setAtt(null); setAttErr(''); setTrips(null);
+    setD(null); setErr(''); setTrips(null);
     api(`/places/${id}`).then((x) => {
       setD(x);
       api(`/itineraries${qs({ placeId: x.place.id, limit: 6 })}`).then(setTrips).catch(() => setTrips([]));
     }).catch((e) => setErr(e.message));
-    api(`/places/${id}/attractions`).then((r) => setAtt(r.results)).catch((e) => { setAtt([]); setAttErr(e.message); });
   }, [id]);
+
+  const loadAtt = useCallback(() => {
+    setAtt(null); setAttErr(''); setAttStale(null);
+    api(`/places/${id}/attractions`).then((r) => { setAtt(r.results); if (r.stale) setAttStale(r.savedMinutesAgo); }).catch((e) => { setAtt([]); setAttErr(e.message || 'The map data service is not answering.'); });
+  }, [id]);
+  useEffect(() => { loadAtt(); }, [loadAtt]);
 
   if (err) return <div className="page"><Empty title="We could not open this place" action={<Link className="btn" to="/explore">Search again</Link>}>{err}</Empty></div>;
   if (!d) return <div className="page"><p className="muted"><Loader2 size={14} className="spin" aria-hidden="true" /> Loading place…</p></div>;
@@ -42,7 +49,7 @@ export default function Place() {
   return (
     <div className="page dest">
       <header className="dest-head">
-        <Plate slug={place.id} name={place.name} tone={curated?.tone || '#4F6663'} ratio="16 / 9" className="dest-plate" src={photo?.url} credit={photo} />
+        <Plate slug={place.id} name={place.name} tone={curated?.tone || '#5B6470'} ratio="16 / 9" className="dest-plate" src={photo?.url} credit={photo} />
         <div className="dest-title">
           <p className="tile-note">{[place.region, place.country].filter(Boolean).join(', ')}{place.kind ? ` · ${place.kind}` : ''}</p>
           <h1>{place.name}</h1>
@@ -59,7 +66,7 @@ export default function Place() {
           {info?.extract ? (
             <>
               <p className="read">{info.extract}</p>
-              <p className="muted small">Description: <a className="link" href={info.pageUrl} target="_blank" rel="noreferrer noopener">Wikipedia <ExternalLink size={11} aria-hidden="true" /></a> ({info.license}).</p>
+              <SourceCredit info={info} />
             </>
           ) : <p className="muted">We have no verified description or photo for this place yet. It is shown with its location and nearby attractions only; we do not make up details.</p>}
           {curated && (
@@ -74,7 +81,10 @@ export default function Place() {
             </>
           )}
           <h2 className="h-small">Attractions and popular places</h2>
-          {att === null ? <p className="muted"><Loader2 size={14} className="spin" aria-hidden="true" /> Finding places on the map…</p> : att.length === 0 ? <p className="muted">{attErr || 'No mapped attractions were found nearby.'}</p> : (
+          {attStale != null && <p className="notice" role="status">The map service is not answering, so these are saved results from about {attStale < 60 ? `${Math.max(1, attStale)} minutes` : `${Math.round(attStale / 60)} hours`} ago. <button type="button" className="link" onClick={loadAtt}>Check again</button></p>}
+          {att === null ? <p className="muted"><Loader2 size={14} className="spin" aria-hidden="true" /> Finding places on the map…</p> : attErr ? (
+            <div className="notice notice-warn" role="alert"><p><b>We could not load nearby places.</b> {attErr} This does not mean there are none. The rest of this page is unaffected.</p><button type="button" className="btn btn-sm btn-outline" onClick={loadAtt}><RotateCw size={13} aria-hidden="true" /> Try again</button></div>
+          ) : att.length === 0 ? <p className="muted">No mapped attractions were found within this distance.</p> : (
             <ol className="spots">
               {att.slice(0, 20).map((s, i) => (
                 <li key={s.id} className={sel === i ? 'is-selected' : ''}><button type="button" onClick={() => setSel(i)}><span className="spot-name">{s.name}</span><span className="spot-cat" style={{ '--cat': CATEGORIES[s.category]?.color }}>{CATEGORIES[s.category]?.label || s.category}</span></button></li>
