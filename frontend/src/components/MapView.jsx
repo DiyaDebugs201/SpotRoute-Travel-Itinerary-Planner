@@ -19,7 +19,7 @@ export default function MapView({ activities = [], activeDay = 0, selected = -1,
 
   useEffect(() => {
     map.current = L.map(el.current, { scrollWheelZoom: false }).setView([21, 78], 4);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map.current);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map.current);
     layer.current = L.layerGroup().addTo(map.current);
     const t = setTimeout(() => map.current?.invalidateSize(), 200);
     const ro = new ResizeObserver(() => map.current?.invalidateSize());

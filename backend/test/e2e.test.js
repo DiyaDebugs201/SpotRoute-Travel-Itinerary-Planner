@@ -46,13 +46,14 @@ test('unauthorised access is refused', async () => {
 });
 
 test('AI generate (demo or real), validation', async () => {
-  let r = await call('/ai/generate', { method: 'POST', body: { destination: 'Hampi', days: 3, budgetLevel: 'budget', interests: ['heritage', 'adventure'], notes: 'cycling and ruins' } });
+  assert.equal((await call('/ai/generate', { method: 'POST', body: { destination: 'Hampi', days: 3 } })).status, 401, 'visitors cannot generate');
+  let r = await call('/ai/generate', { method: 'POST', token: ta, body: { destination: 'Hampi', days: 3, budgetLevel: 'budget', interests: ['heritage', 'adventure'], notes: 'cycling and ruins' } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const it = r.body.itinerary;
   assert.ok(it.activities.length >= 6); assert.equal(it.days, 3); assert.ok(r.body.meta);
   assert.ok(it.activities.every((a) => a.day >= 1 && a.day <= 3));
-  assert.equal((await call('/ai/generate', { method: 'POST', body: {} })).status, 400);
-  assert.equal((await call('/ai/generate', { method: 'POST', body: { destination: 'x'.repeat(5000) } })).status < 500, true);
+  assert.equal((await call('/ai/generate', { method: 'POST', token: ta, body: {} })).status, 400);
+  assert.equal((await call('/ai/generate', { method: 'POST', token: ta, body: { destination: 'x'.repeat(5000) } })).status < 500, true);
   globalThis.generated = it;
 });
 

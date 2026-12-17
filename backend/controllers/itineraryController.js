@@ -5,6 +5,7 @@ import Expense from '../models/Expense.js';
 import { normalizeItinerary } from '../services/shape.js';
 import { deleteImage, saveImage } from '../services/storage.js';
 import { publicBase, readImage } from './uploadController.js';
+import { mustVerify, VERIFY_MESSAGE } from '../middleware/auth.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const valid = (id) => mongoose.isValidObjectId(id);
@@ -164,6 +165,7 @@ export const create = async (req, res) => {
   const clean = editable(b);
   if (!clean.destination) return res.status(400).json({ message: 'Enter a destination.' });
   const creationMethod = b.creationMethod === 'ai' || b.aiGenerated ? 'ai' : 'manual';
+  if (b.shared && mustVerify(req.user)) return res.status(403).json({ code: 'email_not_verified', message: VERIFY_MESSAGE });
   const status = asStatus(b.status) || 'upcoming';
   const doc = await Itinerary.create({
     ...clean, createdBy: req.user._id, shared: Boolean(b.shared),
@@ -275,6 +277,7 @@ export const deletePhoto = async (req, res) => {
 
 export const setShared = async (req, res) => {
   if (!valid(req.params.id)) return res.status(404).json({ message: 'Itinerary not found.' });
+  if (req.body?.shared && mustVerify(req.user)) return res.status(403).json({ code: 'email_not_verified', message: VERIFY_MESSAGE });
   const doc = await Itinerary.findOneAndUpdate({ _id: req.params.id, createdBy: req.user._id }, { shared: Boolean(req.body?.shared) }, { new: true });
   if (!doc) return res.status(404).json({ message: 'Itinerary not found.' });
   res.json({ shared: doc.shared });

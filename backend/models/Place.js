@@ -14,7 +14,8 @@ const placeSchema = new mongoose.Schema({
   kind: String,
   source: String,
   info: { type: mongoose.Schema.Types.Mixed, default: null }, // from services/providers/destinationInfo.js
-  infoCheckedAt: Date, // set even when nothing was found, so we do not ask again on every view
+  infoVersion: { type: Number, default: 1 }, // 2 = photo matching with the map/flag filter and aliases; older cached photos are looked up again
+    infoCheckedAt: Date, // set even when nothing was found, so we do not ask again on every view
   expiresAt: { type: Date, default: () => new Date(Date.now() + 60 * 24 * 3600_000), index: { expires: 0 } },
 });
 

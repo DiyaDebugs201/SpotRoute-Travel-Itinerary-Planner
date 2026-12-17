@@ -27,6 +27,7 @@ Plan manually or with AI · same editor for both · drag/keyboard reorder · pla
 `services/llm.js` calls the Gemini REST API with `responseSchema`, a configurable timeout (`GEMINI_TIMEOUT_MS`), low thinking level (retried without it for models that reject it), and an ordered model fallback list. Handles 404 (model not found), 429 (quota), 401/403 (bad key) and timeouts with specific messages. `npm run ai:check` lists the models your key can use. Without a key the app uses the **demo planner** and says so in the UI.
 
 ## 7. Authentication and access control
+> **Updated in v4:** email/password and Google sign-in, email verification, password reset, optional emailed sign-in codes, new-device alerts, and server-side login for AI generation. Details in section 34, `SECURITY.md` and `DEPLOYMENT.md`. The older text below still applies unless section 34 says otherwise.
 JWT (7 days) in localStorage, bcrypt password hashes. Sign-in is required on the **server** for: saving, editing, photos, expenses, status, likes/saves, reviews, assistant, day regeneration, routes, stays. `/ai/generate` is open (IP rate limited) as a non-personalised demo; saving the result needs an account. After sign-in the app returns you to where you were (`?next=`, same-site paths only); a plain login goes to the dashboard; a review attempt returns to the itinerary's reviews.
 
 ## 8. Community preview and privacy behaviour
@@ -163,12 +164,14 @@ Captured from the real, running app by `tools/browser-tests/capture-docs.cjs` (C
 More captured in the same folder: `*-landing-full`, `*-itinerary-full`, `*-place`, `*-explore-search`, `*-plan-chooser`, `*-ai-form`, `*-gallery` (the empty upload state: it needs your real photos), `*-signup`, `*-dashboard-after`. **Not captured:** live Gemini output, real photographs and Cloudinary uploads, real map tiles, a completed-trip view with real spending history. They need your credentials or the internet.
 
 ## 30. Deployment instructions
+> Full, current guide: `DEPLOYMENT.md` (required vs optional integrations, Google and SMTP setup) and `STAGING.md` (remote testing by a tester without code access). The short version below is kept for reference.
 MongoDB Atlas + backend on Render/Railway + frontend on Vercel/Netlify.
 - **Backend** (root `backend`): build `npm install`, start `npm start`. Set `MONGO_URI`, `JWT_SECRET`, `CLIENT_ORIGIN=https://your-frontend` (exact, no trailing slash), `PUBLIC_API_URL=https://your-api`, `TRUST_PROXY=1`, `PROVIDER_CONTACT`, Gemini and Cloudinary keys, and production routing (section 27).
 - **Frontend** (root `frontend`): build `npm run build`, output `dist`, env `VITE_API_URL=https://your-api`. `vercel.json` and `public/_redirects` handle client-side routes.
 - After deploying run `npm run migrate` once if the database has older data, then open the app and sign up; try one AI plan and one upload before sharing the link.
 
 ## 31. Security considerations
+> Full review with findings and remaining risks: `SECURITY.md`.
 Passwords hashed (bcrypt); JWT secret from env; generic login errors; ownership enforced server-side (non-owners get 404); guest previews built server-side; uploads content-sniffed with size, count and type limits, served with `nosniff`; request bodies bounded (1 MB JSON; stops, days, expenses, photos capped); inputs validated (coordinates, ratings, money, dates, status); rate limits on AI, geocoding, routing, uploads (in memory, per user or IP); provider keys only on the server; redirects after login restricted to same-site paths; CORS limited to `CLIENT_ORIGIN`; user text is rendered by React (escaped). Not implemented: password reset, email verification, refresh tokens/httpOnly cookies, CSRF (bearer tokens are used), distributed rate limiting.
 
 ## 32. Known limitations
@@ -194,3 +197,37 @@ Priced accommodation provider (implement `search()` in the registry); transit ro
 
 ---
 Design: [DESIGN.md](DESIGN.md) · API: [docs/API.md](docs/API.md) · Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
+
+## 34. Version 4 – functional, authentication and security changes
+**Home page prompt.** "4 days trip to Hampi with cycling" is read by `frontend/src/lib/tripPrompt.js` (pure, no network) and opens the AI planning form pre-filled with destination, days, interests, pace, travelling style, budget or traveller count **only when the sentence says so**. The form lists what was read and what was not found, every field stays editable, nothing is generated or saved until the person presses the button, and the original sentence is copied into the notes. A bug where the home-page text was discarded (operator precedence in `PlanBuild.jsx`) was fixed. "Weekend" is read as 2 days and says so.
+**Login required.** `POST /api/ai/generate` previously worked for visitors; it now needs an account like regenerate-day, assistant and review-insights. Visitors can still browse, explore, see previews, and fill in the planning form; pressing Generate sends them to login with their answers kept (`sessionStorage`, 1 hour) and returns them to the form.
+**Accounts.** Email/password (8–128 chars, short deny-list, bcrypt) and Google (ID token verified on the server). Existing accounts keep working unchanged: new fields default to "not verified / no Google / no codes". A Google sign-in with the same email links to the existing account only because Google asserts the email is verified; if the existing account's email was never verified its password and sessions are removed first.
+**Email verification and reset.** One-time tokens, stored hashed, 24 h (verify) and 30 min (reset), single use, resend limited to one per minute. Forgot-password answers identically for every address. Reset and change-password end all other sessions. Features requiring a confirmed email: AI generation, regenerate, assistant, review insights, publishing, reviews (only enforced when email can be delivered, or `REQUIRE_VERIFIED_EMAIL=true`).
+**Notifications and codes.** Email on new-device sign-in and on password change. Optional emailed 6-digit sign-in codes (10 min, 5 attempts, single use), turned on from your profile page (`/account`, reached by clicking your name in the navigation) with the password. Not forced on every login.
+**Motion.** The continuous right-to-left line was the gradient under the header (`.site-head::after`, keyframes `flow`); it and eight other endless animations were removed. Remaining motion is one-shot (page change, reveal on scroll, button press, toasts) plus loading spinners. A pointer-following highlight exists only on main call-to-action buttons, for mouse users, and not under reduced motion.
+**Explore images.** The app never used stock photos. Fixed: locator maps/flags/logos/tiny images from Wikipedia are rejected; known alternative names (Alleppey → Alappuzha) are tried, still requiring a name match and article coordinates within 30 km; photos cached by the old matcher are re-checked. With no confident match the neutral drawn plate is shown. Author, licence and source link remain beside every photo.
+**Staging.** Optional `STAGING_ACCESS_CODE` gate and `npm run purge:test`.
+
+### Test commands (v4)
+| Command | What it covers | Needs |
+|---|---|---|
+| `cd backend && npm test` | unit + mocked tests (62) | nothing |
+| `cd backend && MONGO_URI=<throwaway db> npm run test:auth` | 20 auth tests, real app + DB, dev mailer, **stubbed Google verifier** | MongoDB |
+| `cd backend && MONGO_URI=<throwaway db> npm run test:security` | 10 security tests | MongoDB |
+| `cd backend && API_URL=http://localhost:5000 npm run test:e2e` | 24 API checks against a running server | server + MongoDB |
+| `cd frontend && npm test` | homepage parser (11) | nothing |
+| `tools/browser-tests/e2e-v3.cjs`, `home-prompt.cjs`, `auth-flows.cjs`, `motion.cjs` | browser checks (see file headers; `auth-flows` needs a server started with `MAIL_PROVIDER=dev`) | running stack + Playwright |
+The auth/security test files refuse to run on a database named `roamio` or `spotroute`.
+
+### Verification status (v4) – read this before trusting a feature
+| Area | Level |
+|---|---|
+| Parsing, auth rules, verification, reset, MFA, IDOR, uploads, CORS, rate limits, headers | Real code, real (throw-away) database, in-process – **automated** |
+| Google sign-in | Server logic tested with a **stubbed** verifier. Real Google token verification **not run** (no internet/credentials here) |
+| Email | Dev mailer only. **No real email was sent**; SMTP delivery is untested |
+| Wikipedia/Commons photo matching | Mocked replies. Not run against the live services |
+| Gemini, OSM providers | Not run live (unchanged from before) |
+| Browser flows | Real Chromium against the local build with mock providers |
+
+**Map note (v4.1).** A page-wide `no-referrer` policy blocks OpenStreetMap tiles (their usage policy requires a referrer). The site now uses `strict-origin-when-cross-origin` and the map tile layer sets it explicitly, so tiles load while full paths and one-time tokens are never sent to other sites. Account security (change password, emailed codes, email status) lives on the profile page `/account`, not the dashboard.

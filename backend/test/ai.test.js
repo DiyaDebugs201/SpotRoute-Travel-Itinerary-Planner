@@ -5,11 +5,17 @@ import assert from 'node:assert/strict';
 process.env.JWT_SECRET = 'test-secret-test-secret';
 process.env.LLM_PROVIDER = 'demo';
 const { default: app } = await import('../app.js');
+const { default: jwt } = await import('jsonwebtoken');
+const { default: User } = await import('../models/User.js');
+// /ai/generate now needs an account. This file runs without MongoDB, so the user lookup is stubbed (a MOCKED auth, not a live one);
+// the real signup/login/token path is covered by e2e.test.js and auth.test.js against a database.
+User.findById = async (id) => (id === 'u-test' ? { id: 'u-test', _id: 'u-test', name: 'Tester', email: 't@example.com' } : null);
+const TOKEN = jwt.sign({ id: 'u-test' }, process.env.JWT_SECRET);
 
 let server, base;
 before(() => new Promise((r) => { server = app.listen(0, () => { base = `http://127.0.0.1:${server.address().port}/api`; r(); }); }));
 after(() => server.close());
-const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const post = (path, body, token = TOKEN) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
 
 test('generate returns a valid itinerary for a curated destination', async () => {
   const res = await post('/ai/generate', { destination: 'Hampi', days: 3, budgetLevel: 'budget', pace: 'balanced', interests: ['culture'], travellers: 2 });
@@ -23,6 +29,16 @@ test('generate returns a valid itinerary for a curated destination', async () =>
     assert.ok(a.lat === null || Math.abs(a.lat) <= 90);
   }
   assert.ok(itinerary.estimatedBudget > 0);
+});
+
+test('generate is closed to visitors, bad tokens and deleted accounts (server-side)', async () => {
+  const body = { destination: 'Hampi', days: 3 };
+  assert.equal((await post('/ai/generate', body, null)).status, 401, 'no token');
+  assert.equal((await post('/ai/generate', body, 'garbage')).status, 401, 'malformed token');
+  assert.equal((await post('/ai/generate', body, jwt.sign({ id: 'u-test' }, 'some-other-secret-key'))).status, 401, 'token signed with another secret');
+  assert.equal((await post('/ai/generate', body, jwt.sign({ id: 'u-test' }, process.env.JWT_SECRET, { expiresIn: -10 }))).status, 401, 'expired token');
+  assert.equal((await post('/ai/generate', body, jwt.sign({ id: 'someone-deleted' }, process.env.JWT_SECRET))).status, 401, 'valid token for a user that no longer exists');
+  assert.equal((await post('/ai/generate', body)).status, 200, 'a signed-in user still works');
 });
 
 test('generate rejects an empty destination and unknown demo places', async () => {
@@ -49,7 +65,7 @@ test('regenerate-day only returns stops for the requested day (service level)', 
 
 test('assistant, regenerate-day and review insights require an account', async () => {
   for (const path of ['/ai/assistant', '/ai/regenerate-day', '/ai/review-insights']) {
-    assert.equal((await post(path, { message: 'hi', itinerary: { destination: 'Goa', days: 1, activities: [] } })).status, 401, path);
+    assert.equal((await post(path, { message: 'hi', itinerary: { destination: 'Goa', days: 1, activities: [] } }, null)).status, 401, path);
   }
 });
 

@@ -47,3 +47,9 @@ Ownership is checked in the controller on every write, photo, expense and status
 - **Stop ids** were added so reordering, replacing and photo/expense links survive edits.
 - **Ratings are averaged in JS**, not `$avg`, to stay portable across MongoDB-compatible servers.
 - **Photos for destinations** come only from Commons with licence data; without a confident match the UI shows the illustrated plate instead of a wrong photo.
+
+## v4 additions
+- `backend/services/`: `tokens.js` (hashed one-time secrets), `mailer.js` (smtp | dev | off), `authMail.js` (message text), `google.js` (ID-token verification, test seam), `throttle.js` (per-account failure lock).
+- `backend/middleware/`: `auth.js` (token version check, `requireVerified`), `stagingGate.js`.
+- `frontend/src/lib/tripPrompt.js` (home-page sentence parser), `components/{GoogleButton,VerifyBanner,AccountSecurity,AccessGate}.jsx`, `pages/AccountPages.jsx`.
+- Auth sequence: browser → `/auth/login` → (optional code step) → JWT `{id, tv}`; every protected call: verify signature → load user → compare `tv` with `user.tokenVersion` → (for gated features) check `emailVerified`.

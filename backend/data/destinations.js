@@ -37,7 +37,7 @@ const raw = [
     ],
   },
   {
-    slug: 'alleppey', name: 'Alleppey', region: 'Kerala', country: 'India', lat: 9.4981, lng: 76.3388, tone: '#4E9A6B',
+    slug: 'alleppey', name: 'Alleppey', wikiTitles: ['Alappuzha'], region: 'Kerala', country: 'India', lat: 9.4981, lng: 76.3388, tone: '#4E9A6B',
     tagline: 'Canals, paddy fields and a houseboat at walking pace.',
     blurb: 'The backwaters are a working landscape of villages, ferries and rice fields. A houseboat is the headline, but a canoe through the narrow canals shows far more.',
     bestTime: 'November to February', tags: ['backwaters', 'nature', 'relaxation', 'food'],

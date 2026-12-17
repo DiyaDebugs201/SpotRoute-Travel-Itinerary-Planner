@@ -65,7 +65,7 @@ test('half-star ratings are validated, editable and deletable by the author only
 test('AI attribution: manual stays unlabelled, AI-assisted is sticky', async () => {
   const man = await call('/itineraries', { method: 'POST', token: ta, body: { title: 'Mine', destination: 'Goa', days: 1, activities: [] } });
   assert.equal(man.body.aiAssisted, false);
-  const gen = await call('/ai/generate', { method: 'POST', body: { destination: 'Goa', days: 2 } });
+  const gen = await call('/ai/generate', { method: 'POST', token: ta, body: { destination: 'Goa', days: 2 } });
   assert.equal(gen.status, 200);
   const ai = await call('/itineraries', { method: 'POST', token: ta, body: { ...gen.body.itinerary, creationMethod: 'ai', aiAssisted: true } });
   assert.equal(ai.body.creationMethod, 'ai'); assert.equal(ai.body.aiAssisted, true);

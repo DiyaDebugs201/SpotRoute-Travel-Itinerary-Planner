@@ -150,3 +150,17 @@
 .irow-count { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .irow-compact { grid-template-columns: 120px minmax(0, 1fr); }
 @media (max-width: 640px) { .irow { grid-template-columns: 96px minmax(0, 1fr); gap: var(--s-3); } .irow-stats { grid-column: 2; flex-direction: row; align-items: center; gap: var(--s-3); } }
+
+.parsed-note { margin: 0 0 var(--s-4, 1rem); padding: .75rem 1rem; border-radius: 12px; background: var(--paper-2, #f4efe6); border: 1px solid var(--line, #d9d2c4); font-size: .95rem; line-height: 1.5; }
+
+/* Account and sign-in additions */
+.small { font-size: .85rem; }
+.linklike { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; text-decoration: underline; color: inherit; }
+.google-wrap { margin: .5rem 0 .25rem; min-height: 44px; }
+.or-rule { display: flex; align-items: center; gap: .75rem; margin: .5rem 0; font-size: .85rem; }
+.or-rule::before, .or-rule::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.verify-banner { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding: .6rem var(--gutter, 1rem); background: #FFF3D6; color: #4a3a10; border-bottom: 1px solid #E6CF98; font-size: .92rem; }
+.vb-actions { display: inline-flex; gap: .5rem; flex-wrap: wrap; }
+.account-security { margin: 2.5rem 0 1rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 16px; background: var(--paper-2); display: grid; gap: .75rem; }
+.rail-name { color: inherit; text-decoration: none; }
+.rail-name:hover strong { text-decoration: underline; }

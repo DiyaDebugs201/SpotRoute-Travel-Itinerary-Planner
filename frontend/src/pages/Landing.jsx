@@ -13,6 +13,7 @@ const RATIOS = ['4 / 5', '1 / 1', '3 / 4', '4 / 3', '1 / 1'];
 export default function Landing() {
   const nav = useNavigate();
   const [prompt, setPrompt] = useState('');
+  const [hint, setHint] = useState('');
   const [recent, setRecent] = useState(null);
   const { list } = useDestinations();
 
@@ -20,7 +21,10 @@ export default function Landing() {
 
   const go = (e) => {
     e.preventDefault();
-    nav('/plan/ai', { state: { prompt: prompt.trim() } });
+    const text = prompt.trim();
+    if (!text) { setHint('Tell us where you want to go, for example "4 days in Hampi with cycling". Or open the full planning form.'); return; }
+    setHint('');
+    nav('/plan/ai', { state: { prompt: text } });
   };
 
   const featured = ['hampi', 'gokarna', 'alleppey', 'leh'].map((s) => list.find((d) => d.slug === s)).filter(Boolean);
@@ -36,9 +40,10 @@ export default function Landing() {
           <p className="hero-sub">SpotRoute turns a sentence into a day-by-day itinerary on a real map. Edit any stop, ask the assistant to change it, then share it or borrow someone else&rsquo;s.</p>
           <form className="prompt" onSubmit={go}>
             <label htmlFor="prompt">Where to, and what kind of trip?</label>
-            <textarea id="prompt" className="input" rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="4 days in Hampi, cycling and ruins" />
+            <textarea id="prompt" className="input" rows={3} value={prompt} onChange={(e) => { setPrompt(e.target.value); if (hint) setHint(''); }} maxLength={500} aria-describedby={hint ? 'prompt-hint' : undefined} placeholder="4 days in Hampi, cycling and ruins" />
+            {hint && <p id="prompt-hint" className="form-error" role="alert" data-testid="prompt-hint">{hint} <Link to="/plan/ai">Open the full form</Link></p>}
             <div className="prompt-row">
-              <button className="btn btn-go" type="submit">Generate my trip <ArrowRight size={16} aria-hidden="true" /></button>
+              <button className="btn btn-go" type="submit">Plan my trip <ArrowRight size={16} aria-hidden="true" /></button>
               <Link className="link" to="/explore">or browse destinations</Link>
             </div>
             <ul className="examples" aria-label="Examples">

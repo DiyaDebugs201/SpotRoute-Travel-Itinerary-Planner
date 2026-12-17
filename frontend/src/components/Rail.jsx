@@ -55,7 +55,7 @@ export default function Rail() {
         {user ? (
           <div className="rail-account">
             <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
-            <div className="rail-who"><strong>{user.name}</strong><button type="button" className="link-quiet" onClick={logout}>Log out</button></div>
+            <div className="rail-who"><Link to="/account" className="rail-name" title="Your profile and account"><strong>{user.name}</strong></Link><button type="button" className="link-quiet" onClick={logout}>Log out</button></div>
           </div>
         ) : (
           <Link to="/signup" className="btn btn-sm head-cta">Sign up</Link>

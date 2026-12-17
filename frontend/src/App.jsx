@@ -14,8 +14,12 @@ import Destination from './pages/Destination.jsx';
 import Itinerary from './pages/Itinerary.jsx';
 import Community from './pages/Community.jsx';
 import Traveller from './pages/Traveller.jsx';
+import Account from './pages/Account.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Auth from './pages/Auth.jsx';
+import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/AccountPages.jsx';
+import AccessGate from './components/AccessGate.jsx';
+import VerifyBanner from './components/VerifyBanner.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 function Protected({ children }) {
@@ -45,11 +49,14 @@ function Page({ children }) {
 }
 
 export default function App() {
+  const { locked } = useAuth();
+  if (locked) return <AccessGate />;
   return (
     <div className="app">
       <a className="skip" href="#main">Skip to content</a>
       <Rail />
       <Reveal />
+      <VerifyBanner />
       <Page>
         <Routes>
           <Route path="/" element={<Landing />} />
@@ -64,9 +71,13 @@ export default function App() {
           <Route path="/itineraries/:id" element={<Itinerary />} />
           <Route path="/community" element={<Community />} />
           <Route path="/traveller/:id" element={<Traveller />} />
+          <Route path="/account" element={<Protected><Account /></Protected>} />
           <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
           <Route path="/login" element={<Auth mode="login" />} />
           <Route path="/signup" element={<Auth mode="signup" />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Page>

@@ -1,5 +1,5 @@
 import express from 'express';
-import { auth, optionalAuth } from '../middleware/auth.js';
+import { auth, optionalAuth, requireVerified } from '../middleware/auth.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 import * as authC from '../controllers/authController.js';
 import * as itC from '../controllers/itineraryController.js';
@@ -14,11 +14,23 @@ import { upload } from '../controllers/uploadController.js';
 const router = express.Router();
 const limit = (max, message, windowMs = 60_000) => rateLimit({ windowMs, max, message });
 
-// Auth
-router.post('/auth/signup', limit(30, 'Too many attempts. Try again in a few minutes.', 15 * 60_000), authC.signup);
-router.post('/auth/login', limit(30, 'Too many attempts. Try again in a few minutes.', 15 * 60_000), authC.login);
+// Auth. Every one of these is rate limited by IP; login is also throttled per account in the controller.
+const authLimit = (max) => limit(max, 'Too many attempts. Try again in a few minutes.', 15 * 60_000);
+router.get('/auth/config', authC.config);
+router.post('/auth/signup', authLimit(30), authC.signup);
+router.post('/auth/login', authLimit(30), authC.login);
+router.post('/auth/login/verify-code', authLimit(30), authC.verifyLoginCode);
+router.post('/auth/login/resend-code', authLimit(15), authC.resendLoginCode);
+router.post('/auth/google', authLimit(30), authC.google);
+router.post('/auth/verify-email', authLimit(30), authC.verifyEmail);
+router.post('/auth/resend-verification', auth, authLimit(10), authC.resendVerification);
+router.post('/auth/forgot-password', authLimit(10), authC.forgotPassword);
+router.post('/auth/reset-password', authLimit(20), authC.resetPassword);
+router.post('/auth/change-password', auth, authLimit(10), authC.changePassword);
+router.post('/auth/mfa', auth, authLimit(10), authC.setMfa);
 router.get('/auth/me', auth, authC.me);
 router.patch('/auth/me', auth, authC.updateMe);
+router.get('/dev/outbox', authC.devOutbox); // 404 unless MAIL_PROVIDER=dev outside production
 
 // Destinations: curated (featured) and discovered (geocoder). Public: these pages carry no personal data.
 router.get('/destinations', placeC.listCurated);
@@ -60,7 +72,7 @@ router.delete('/itineraries/:id/expenses/:expenseId', auth, expC.remove);
 router.post('/uploads', auth, photoLimit, upload);
 
 // Reviews
-router.post('/reviews', auth, limit(20, 'You are posting too fast. Wait a minute.'), revC.create);
+router.post('/reviews', auth, requireVerified, limit(20, 'You are posting too fast. Wait a minute.'), revC.create);
 router.get('/reviews/mine', auth, revC.mine);
 router.put('/reviews/:id', auth, revC.update);
 router.delete('/reviews/:id', auth, revC.remove);
@@ -77,11 +89,11 @@ router.get('/stays', auth, limit(20, 'Too many accommodation searches. Wait a mo
 // AI. Rate limited because every call costs money on a real key.
 const aiLimit = limit(Number(process.env.AI_RATE_LIMIT) || 8, 'You are planning fast. Wait a minute and try again.');
 router.get('/ai/status', aiC.status);
-// Generating a new plan from a destination is not personal data, so it stays open to visitors (IP-limited).
-router.post('/ai/generate', optionalAuth, aiLimit, aiC.generate);
+// Generating costs money on a real key, so it needs an account. Enforced here, not by hiding the button. The limiter runs after auth so it counts per account.
+router.post('/ai/generate', auth, requireVerified, aiLimit, aiC.generate);
 // Everything that touches a user's own itinerary or reviews requires an account, enforced here on the server.
-router.post('/ai/regenerate-day', auth, aiLimit, aiC.regenerate);
-router.post('/ai/assistant', auth, aiLimit, aiC.assistant);
-router.post('/ai/review-insights', auth, aiLimit, aiC.insights);
+router.post('/ai/regenerate-day', auth, requireVerified, aiLimit, aiC.regenerate);
+router.post('/ai/assistant', auth, requireVerified, aiLimit, aiC.assistant);
+router.post('/ai/review-insights', auth, requireVerified, aiLimit, aiC.insights);
 
 export default router;

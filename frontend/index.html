@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Sends only the site address (never the full path or ?token=) to other sites. OpenStreetMap tile servers REQUIRE a referrer, so "no-referrer" here blocks the map. -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="theme-color" content="#F6F1E7" />
     <meta name="description" content="SpotRoute turns a sentence into a day-by-day itinerary on a real map, then lets travellers who have been there improve it." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

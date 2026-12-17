@@ -74,3 +74,25 @@ Categories: accommodation, food, transport, sightseeing, adventure, shopping, ot
 - Guest `GET /itineraries/:id` preview: one stop (`day, time, endTime, activity, category`), no `estimatedBudget`, `place`, counts or notes; `lockedStops` is the number hidden.
 - `POST /ai/assistant`: replies may include `notes` (changes rejected or moved by the server, e.g. a meal moved to a free slot) and `needsScope` (a bulk removal waiting for the user to say which day). Adds must name a valid day. `meta` reports the model that actually answered and a `fallback` flag.
 - `GET /users/me/stats`: planned budget is the sum of stop costs.
+
+
+## Authentication endpoints (v4)
+All JSON. `Authorization: Bearer <token>` where "auth" is shown. Error bodies are `{message, code?}`.
+
+| Method & path | Auth | Purpose |
+|---|---|---|
+| GET `/auth/config` | – | `{google, googleClientId?, email, requireVerifiedEmail}` (public values only) |
+| POST `/auth/signup` | – | `{name,email,password}` → `201 {token,user,verification}`; 409 duplicate; 400 weak/invalid |
+| POST `/auth/login` | – | `{email,password}` → `{token,user}` or `{mfaRequired:true,challenge}`; generic 401; 429 after repeated failures |
+| POST `/auth/login/verify-code` | challenge | `{challenge,code}` → `{token,user}` |
+| POST `/auth/login/resend-code` | challenge | always `200` |
+| POST `/auth/google` | – | `{credential}` (Google ID token) → `{token,user}` |
+| POST `/auth/verify-email` | – | `{token}` → `{user}`; single use |
+| POST `/auth/resend-verification` | auth | 200 / 429 (wait) / 503 (no email set up) |
+| POST `/auth/forgot-password` | – | `{email}` → identical `200` for any input |
+| POST `/auth/reset-password` | – | `{token,password}`; single use; ends other sessions |
+| POST `/auth/change-password` | auth | `{currentPassword,newPassword}` → new `token` |
+| POST `/auth/mfa` | auth | `{enable,password}` toggles emailed sign-in codes |
+| GET/PATCH `/auth/me` | auth | profile; PATCH accepts only `name,bio,homeCity` |
+
+Changed: `POST /ai/generate` now requires auth (401 otherwise). Verified email (403 `email_not_verified`) is required for `/ai/generate`, `/ai/regenerate-day`, `/ai/assistant`, `/ai/review-insights`, `POST /reviews`, and publishing (`shared:true` on create, `PATCH /itineraries/:id/share`) when `GET /auth/config` says `requireVerifiedEmail`. With `STAGING_ACCESS_CODE` set every `/api` call except `/api/health` needs header `X-Access-Code` (403 `staging_locked`). `GET /dev/outbox` exists only when `MAIL_PROVIDER=dev` outside production.

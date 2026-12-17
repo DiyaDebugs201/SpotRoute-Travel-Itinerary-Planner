@@ -21,7 +21,7 @@ export const CATEGORIES = {
   stay: { label: 'Stay', color: '#0FA3A3' },
 };
 
-export const INTERESTS = ['culture', 'food', 'nature', 'beach', 'adventure', 'heritage', 'relaxation', 'shopping'];
+export const INTERESTS = ['culture', 'food', 'nature', 'beach', 'adventure', 'heritage', 'relaxation', 'shopping', 'cycling'];
 
 // Chooses white or Fjord text for a given background by computed contrast (used for place accents).
 export const readableOn = (hex) => {

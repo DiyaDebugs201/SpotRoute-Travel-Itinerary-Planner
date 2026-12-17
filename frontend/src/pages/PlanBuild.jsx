@@ -1,5 +1,5 @@
 // The builder page. mode = 'manual' (blank start), 'ai' (generator form first), 'edit' (a saved trip). All three use the same Editor and save flow.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Save, Globe, Lock, Sparkles, MessagesSquare, RefreshCw } from 'lucide-react';
 import Editor from '../components/Editor.jsx';
@@ -10,17 +10,23 @@ import { useAuth } from '../lib/auth.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { blankItinerary, totalCost, useDraft } from '../lib/draft.jsx';
 import { INTERESTS, money, useDestinations } from '../lib/util.js';
+import { parseTripPrompt, toFormValues } from '../lib/tripPrompt.js';
 
 const AI_DEFAULTS = { destination: '', place: null, startDate: '', days: 3, budgetLevel: 'moderate', budgetTotal: '', pace: 'balanced', travellers: 2, travelStyle: '', interests: [], accommodation: '', food: '', constraints: '', notes: '' };
 
-// Reads a free-text landing prompt ("4 days in Hampi, cycling and ruins") into form fields.
-const fromPrompt = (text, list) => {
-  if (!text) return null;
-  const t = text.toLowerCase();
-  const d = list.find((x) => t.includes(x.name.toLowerCase()));
-  const days = t.match(/(\d{1,2})\s*-?\s*(?:day|days|d)\b/)?.[1] || (t.includes('weekend') ? 2 : null);
-  return { destination: d?.name || '', days: days ? Math.min(10, Number(days)) : 3, budgetLevel: /luxur|splurge/.test(t) ? 'luxury' : /budget|cheap|student|backpack/.test(t) ? 'budget' : 'moderate', pace: /slow|relax|lazy/.test(t) ? 'relaxed' : /packed|busy/.test(t) ? 'packed' : 'balanced', interests: INTERESTS.filter((i) => t.includes(i)), notes: text };
+// A guest who fills the form and presses Generate is sent to log in; the form is kept here so it is waiting when they return.
+const PENDING_KEY = 'spotroute.pendingAiForm';
+const savePending = (f) => { try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...f, savedAt: Date.now() })); } catch { /* storage blocked: the form is simply not restored */ } };
+const takePending = () => {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    if (!v || Date.now() - (v.savedAt || 0) > 60 * 60 * 1000) { sessionStorage.removeItem(PENDING_KEY); return null; }
+    return v;
+  } catch { return null; }
 };
+const clearPending = () => { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore */ } };
 
 function Seg({ label, value, options, onChange }) {
   return (
@@ -33,7 +39,9 @@ function Seg({ label, value, options, onChange }) {
   );
 }
 
-function AIForm({ onDone, initial }) {
+function AIForm({ onDone, initial, parsed }) {
+  const { user } = useAuth();
+  const nav = useNavigate();
   const [f, setF] = useState({ ...AI_DEFAULTS, ...initial });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -47,6 +55,9 @@ function AIForm({ onDone, initial }) {
   async function go(e) {
     e.preventDefault();
     if (!f.destination.trim()) { setErr('Choose or type a destination.'); return; }
+    // Generating needs an account (the server enforces it too). Keep what they entered and bring them back here after login.
+    if (!user) { savePending(f); nav('/login?next=' + encodeURIComponent('/plan/ai')); return; }
+    clearPending();
     setBusy(true); setErr('');
     try {
       const body = { ...f, place: f.place || undefined, startDate: f.startDate || undefined, notes: f.notes };
@@ -61,6 +72,14 @@ function AIForm({ onDone, initial }) {
     <form className="aiform" onSubmit={go}>
       <h1 className="h-page">Generate with AI</h1>
       <p className="lede">Answer what you can; everything is optional except where you are going. The result lands in the editor, where nothing is final.</p>
+      {parsed && !parsed.empty && (
+        <div className="parsed-note" role="status" data-testid="parsed-note">
+          <strong>From your sentence:</strong> {parsed.found.length ? parsed.found.join(' · ') : 'nothing we could use'}.
+          {parsed.missing.length > 0 && <> Not found: {parsed.missing.join(', ')}{parsed.missing.includes('days') ? ' (the form shows 3 days until you change it)' : ''}. Please fill {parsed.missing.length > 1 ? 'these' : 'this'} in.</>}
+          {' '}Nothing is generated until you press the button.
+        </div>
+      )}
+      {!user && <p className="ai-note" data-testid="guest-note">You can fill this in without an account. You will be asked to log in or sign up when you press Generate, and your answers will be kept.</p>}
       <div className="ed-grid">
         <PlaceSearch label="Destination" value={f.destination} onText={(v) => set({ destination: v, place: null })} onPick={(p) => set({ destination: p.name, place: p.curatedSlug ? null : { name: p.name, displayName: p.displayName, lat: p.lat, lng: p.lng, country: p.country, region: p.region, osmId: p.id } })} placeholder="Any city, town or landmark" />
         <div className="field"><label htmlFor="ai-sd">Start date</label><input id="ai-sd" className="input" type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} /></div>
@@ -148,10 +167,21 @@ export default function PlanBuild({ mode }) {
     } catch (e) { setErr(e.message); toast(e.message, 'warn'); } finally { setSaving(false); }
   }
 
+  // Where the form's starting values come from, in order: a sentence typed on the home page, a form kept across a login, the last AI draft, then ?destination= / ?place=.
+  const parsed = useMemo(() => (loc.state?.prompt ? parseTripPrompt(loc.state.prompt) : null), [loc.state?.prompt]);
+  const pending = useMemo(() => (mode === 'ai' && !loc.state?.prompt ? takePending() : null), [mode, loc.state?.prompt]);
+  const aiInitial = useMemo(() => {
+    if (parsed && !parsed.empty) return toFormValues(parsed);
+    if (pending) { const { savedAt, ...rest } = pending; return rest; }
+    if (draft && draft.creationMethod === 'ai') return { destination: draft.destination, days: draft.days };
+    return { destination: pre?.name || (sp.get('destination') ? (list.find((x) => x.slug === sp.get('destination'))?.name || '') : ''), place: pre || null };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parsed, pending, pre, list.length]);
+
   if (mode === 'ai' && showForm) {
     return (
       <div className="page narrow">
-        <AIForm initial={fromPrompt(loc.state?.prompt, list) || draft && draft.creationMethod === 'ai' ? { destination: draft.destination, days: draft.days } : { destination: pre?.name || (sp.get('destination') ? (list.find((x) => x.slug === sp.get('destination'))?.name || '') : ''), place: pre || null }}
+        <AIForm initial={aiInitial} parsed={parsed}
           onDone={(it, meta) => { setDraft(it, { fresh: true }); setAiMeta(meta); setShowForm(false); }} />
       </div>
     );

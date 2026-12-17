@@ -32,15 +32,28 @@ const titleBase = (t) => norm(String(t || '').replace(/\s*\([^)]*\)\s*$/, ''));
 // Wikipedia often titles a town "Name, State" (for example "Gokarna, Karnataka"), so the part before the first comma counts as the name too.
 export const sameName = (title, name) => { const b = norm(name); const full = titleBase(title); const head = norm(String(title || '').replace(/\s*\([^)]*\)\s*$/, '').split(',')[0]); return Boolean(b) && (full === b || head === b); };
 
+// A lead image on Wikipedia is sometimes not a photograph of the place at all: a locator map, flag, seal, logo, diagram or a tiny icon.
+// Those are rejected (the app then shows its neutral drawn plate instead). Judged by the file name and size only, so this is a safety net,
+// not proof the picture is perfect; the author, licence and a link to the Commons page are always shown next to a photo so it can be checked.
+const NOT_A_PHOTO = /(^|[\s_.\-(])(map|maps|locator|location|flag|seal|logo|emblem|coat[ _]of[ _]arms|symbol|icon|diagram|chart|plan|signature|banner|collage|montage|stub|blank)([\s_.\-)]|$)|\.(svg|gif|tif|tiff|pdf|ogg|webm)$/i;
+export const usablePhoto = ({ file = '', width = 0, height = 0 } = {}) => !NOT_A_PHOTO.test(String(file)) && width >= 640 && height >= 360 && width / height <= 3.2 && width / height >= 0.6;
+
+const wantedNames = (place) => [place.name, ...(Array.isArray(place.aliases) ? place.aliases : [])].filter(Boolean);
+
 async function findTitle(place) {
   const geo = await fetchJson(q({ action: 'query', list: 'geosearch', gscoord: `${place.lat}|${place.lng}`, gsradius: '10000', gslimit: '20' }), { label: 'Wikipedia' });
   const near = geo.query?.geosearch || [];
-  const hit = near.find((g) => sameName(g.title, place.name));
+  const names = wantedNames(place);
+  const hit = near.find((g) => names.some((n) => sameName(g.title, n)));
   if (hit) return hit.title;
-  const direct = await fetchJson(q({ action: 'query', titles: place.name, prop: 'coordinates', redirects: '1' }), { label: 'Wikipedia' });
-  const page = direct.query?.pages?.[0];
-  const c = page?.coordinates?.[0];
-  if (page && !page.missing && c && sameName(page.title, place.name) && haversineKm(place, { lat: c.lat, lng: c.lon }) <= 30) return page.title;
+  // The exact-title route also tries known alternative names (Alleppey is "Alappuzha" on Wikipedia). The title must still match one of our names
+  // after redirects, and the article's own coordinates must be within 30 km, so an alias can never pull in a different place.
+  for (const n of names) {
+    const direct = await fetchJson(q({ action: 'query', titles: n, prop: 'coordinates', redirects: '1' }), { label: 'Wikipedia' });
+    const page = direct.query?.pages?.[0];
+    const c = page?.coordinates?.[0];
+    if (page && !page.missing && c && names.some((m) => sameName(page.title, m)) && haversineKm(place, { lat: c.lat, lng: c.lon }) <= 30) return page.title;
+  }
   return null;
 }
 
@@ -51,7 +64,7 @@ export async function describePlace(place) {
   const page = d.query?.pages?.[0];
   if (!page || page.missing) return null;
   const info = { title: page.title, description: page.description || '', extract: page.extract || '', pageUrl: page.fullurl || '', source: 'Wikipedia', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', historyUrl: `https://en.wikipedia.org/w/index.php?title=${encodeURIComponent(page.title.replace(/ /g, '_'))}&action=history`, excerpted: true, photo: null };
-  if (page.thumbnail?.source && page.pageimage) {
+  if (page.thumbnail?.source && page.pageimage && usablePhoto({ file: page.pageimage, width: page.thumbnail.width, height: page.thumbnail.height })) {
     const file = `File:${page.pageimage}`;
     let meta = {};
     try {

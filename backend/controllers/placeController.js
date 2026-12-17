@@ -20,12 +20,15 @@ const curatedFor = (p) => {
 
 // After Wikipedia says "slow down" we stop asking for 10 minutes (instead of failing once per destination and extending the block).
 let wikiBlockedUntil = 0;
+const INFO_VERSION = 2;
 const ensureInfo = async (doc) => {
-  if (doc.infoCheckedAt && Date.now() - doc.infoCheckedAt.getTime() < WEEK) return doc.info;
+  if (doc.infoCheckedAt && doc.infoVersion === INFO_VERSION && Date.now() - doc.infoCheckedAt.getTime() < WEEK) return doc.info;
   if (Date.now() < wikiBlockedUntil) return doc.info;
   try {
-    doc.info = await describePlace({ name: doc.name, lat: doc.lat, lng: doc.lng });
+    const cur = doc.key.startsWith('curated:') ? destinations.find((d) => d.slug === doc.key.slice(8)) : curatedFor(doc);
+    doc.info = await describePlace({ name: doc.name, lat: doc.lat, lng: doc.lng, aliases: cur?.wikiTitles });
     doc.infoCheckedAt = new Date();
+    doc.infoVersion = INFO_VERSION;
     doc.markModified('info');
     await doc.save();
   } catch (e) {
@@ -93,8 +96,9 @@ const summary = ({ spots, ...d }, photo) => ({ ...d, spotCount: spots.length, ph
 
 const photoMap = async () => {
   if (mongoose.connection.readyState !== 1) return new Map(); // list still works while the database is down; photos just fall back
-  const docs = await Place.find({ key: /^curated:/ }).select('key info');
-  return new Map(docs.map((d) => [d.key.slice(8), d.info?.photo || null]));
+  const docs = await Place.find({ key: /^curated:/ }).select('key info infoVersion');
+  // Photos stored by the older matcher are not shown until they have been checked again (the warm-up at startup does that).
+  return new Map(docs.map((d) => [d.key.slice(8), d.infoVersion === INFO_VERSION ? d.info?.photo || null : null]));
 };
 
 export const listCurated = async (req, res) => {
